@@ -10,7 +10,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from comun import (AVISO_PERIODO, INDICADOR, PAIS_EJEMPLO, SISTEMA, fila_pais, grafica_escala, grafica_reglas,
-                   insignia, ir_a, nombre, opciones_paises, percentil, resultado_pais, resumen, series)
+                   insignia, ir_a, nombre, percentil, resultado_pais, resumen, selector_pais, series)
 from src.config import IND, SISTEMAS
 
 # País que llega desde Panorama, Ranking o Grupos; si no, el último que se vio (o México)
@@ -18,11 +18,10 @@ if "pais_ficha" in st.session_state:
     st.session_state.fi_pais = st.session_state.pop("pais_ficha")
 st.session_state.setdefault("fi_pais", PAIS_EJEMPLO)
 
-lista, fmt = opciones_paises()
 st.title("Ficha de país")
 c1, c2 = st.columns([4, 2], vertical_alignment="bottom")
-pais = c1.selectbox("País", lista, format_func=lambda p: fmt[p], key="fi_pais", persist_state="session",
-                    help="Escribe para buscar")
+pais = selector_pais("País", "fi_pais", contenedor=c1, persist_state="session",
+                     help="Escribe el nombre (con o sin acentos) y presiona Enter") or PAIS_EJEMPLO
 if c2.button("Abrir en simulador", icon=":material/tune:", width="stretch"):        # RF-11
     ir_a("simulador", pais_simulador=pais)
 
@@ -56,10 +55,15 @@ tabla = pd.DataFrame([{
     "Más alto que": percentil(c, f[c]),
     "Típico de su grupo": f"{centro[c]:,.3f} {INDICADOR[c][1]}",
 } for c in IND])
+# Anchos fijos para que la tabla quepa sin barra horizontal y no se corte "Típico de su grupo"
 st.dataframe(tabla, hide_index=True, column_config={
-    "Más alto que": st.column_config.ProgressColumn("Más alto que (% de países)", min_value=0, max_value=100,
-                                                    format="%d %%"),
-    "Típico de su grupo": st.column_config.TextColumn("Típico de su grupo", help="Centro del grupo calculado por el modelo")})
+    "Indicador": st.column_config.TextColumn("Indicador", width="medium"),
+    "Qué mide": st.column_config.TextColumn("Qué mide", width="medium"),
+    "Valor": st.column_config.TextColumn("Valor", width="small"),
+    "Más alto que": st.column_config.ProgressColumn("Más alto que", min_value=0, max_value=100, format="%d %%",
+                                                    width="small", help="Porcentaje de países con un valor menor"),
+    "Típico de su grupo": st.column_config.TextColumn("Típico del grupo", width="small",
+                                                      help="Centro del grupo calculado por el modelo")})
 
 # ---- series históricas (G6a y G6b)
 s = series()

@@ -26,7 +26,7 @@ st.caption("De dónde salen los datos, qué pasos sigue el modelo, qué tan bien
 
 # ---- RF-15: regenerar todo
 c1, c2 = st.columns([3, 2], vertical_alignment="center")
-c1.markdown(f"Última ejecución del análisis: **{ultima_ejecucion()}** "
+c1.markdown(f"Última ejecución del análisis: **{ultima_ejecucion()}** (hora de Cancún) "
             f"({r['paises']} países, {r['train']} de entrenamiento y {r['test']} de prueba, "
             f"{r['segundos_totales']} s).")
 if c2.button("Ejecutar análisis", type="primary", icon=":material/refresh:", width="stretch",
@@ -53,8 +53,8 @@ if "dm_resultado" in st.session_state:
         st.code(cola, language="text")
 
 t_fuentes, t_pasos, t_calidad, t_validacion, t_exp, t_sin, t_rep = st.tabs(
-    ["Fuentes", "Pasos y parámetros", "Calidad del modelo", "Validación con el docente", "Experimentos",
-     "Países sin emparejar", "Reportes de error"])
+    ["Fuentes", "Pasos y parámetros", "Calidad del modelo", "Validación docente", "Experimentos",
+     "Sin emparejar", "Reportes de error"])      # nombres cortos: así caben todas las pestañas sin cortarse
 
 # ---- fuentes
 with t_fuentes:
@@ -72,8 +72,8 @@ with t_fuentes:
     st.markdown("**Indicadores que se calculan por país** (periodo histórico 1850 a 2012)")
     st.dataframe(pd.DataFrame([{"Clave": c, "Indicador": INDICADOR[c][0], "Unidad": INDICADOR[c][1],
                                 "Cómo se calcula": INDICADOR[c][2]} for c in IND]), hide_index=True)
-    tabla_descarga(paises()[["pais", "pais_es", "iso3", *IND]], "climateai_indicadores.csv",
-                   "Descargar indicadores", "dm_ind")
+    tabla_descarga(paises()[["pais", "pais_es", "iso3", *IND]], "climateai_indicadores.xlsx",
+                   "Descargar indicadores (.xlsx)", "dm_ind", titulo="Indicadores por país")
 
 # ---- pasos y parámetros
 with t_pasos:
@@ -123,15 +123,19 @@ with t_calidad:
     d_.metric("Estabilidad (ARI)", f"{exp['Exp 2']['ari_estabilidad']:.3f}", "1 es idéntico",
               delta_arrow="off", delta_color="off", border=True)
     st.markdown("**Prioridad (Exp 7: Mamdani calibrado) frente a los niveles del docente en 20 países de Test**")
-    cols = st.columns(4)
-    for i, s in enumerate(SISTEMAS):
+    # Una fila por sistema y un número por tarjeta: así ningún valor se corta con "..."
+    for s in SISTEMAS:
         m = m7[s]
-        cols[2 * i].metric(f"Coincidencia en {s.replace('cion', 'ción')}", f"{m['aciertos']}/{m['n']} ({m['concordancia']:.0%})",
-                           f"meta {META_CONCORDANCIA:.0%}", delta_arrow="off", delta_color="off", border=True)
-        cols[2 * i + 1].metric(f"F1 / Kappa / AUC ({s[:3]}.)",
-                               f"{m['f1_macro']:.2f} / {m['kappa_cuadratica']:.2f} / {m['auc_roc_alta']:.3f}",
-                               f"a un nivel o menos: {m['concordancia_pm1']:.0%}", delta_arrow="off",
-                               delta_color="off", border=True)
+        st.markdown(f"*{s.replace('cion', 'ción').capitalize()}*")
+        a, b, c, d_, e = st.columns(5)
+        a.metric("Coincidencia", f"{m['aciertos']}/{m['n']}", f"{m['concordancia']:.0%} (meta {META_CONCORDANCIA:.0%})",
+                 delta_arrow="off", delta_color="off", border=True,
+                 help="Países en los que el modelo da el mismo nivel que el docente.")
+        b.metric("A un nivel o menos", f"{m['concordancia_pm1']:.0%}", border=True,
+                 help="Países en los que el modelo queda en el mismo nivel que el docente o en el de al lado.")
+        c.metric("F1 macro", f"{m['f1_macro']:.2f}", border=True)
+        d_.metric("Kappa cuadrática", f"{m['kappa_cuadratica']:.2f}", border=True)
+        e.metric("AUC (Alta o más)", f"{m['auc_roc_alta']:.3f}", border=True)
     pr = r["predecir"]
     st.markdown("**Respuesta de predecir()**")
     a, b, c, d_ = st.columns(4)
@@ -180,14 +184,16 @@ with t_validacion:
             "Coincide Mit.": st.column_config.CheckboxColumn("✓ Mit.")})
         st.caption("Docente: niveles asignados por el profesor sin ver el modelo. Cuartiles: línea base de un solo "
                    "indicador (Exp 4).")
-        tabla_descarga(val, "climateai_validacion_docente.csv", "Exportar validación", "dm_val")
+        tabla_descarga(val, "climateai_validacion_docente.xlsx", "Exportar validación (.xlsx)", "dm_val",
+                       titulo="Validación con el docente")
 
 # ---- experimentos
 with t_exp:
     if EXPERIMENTOS.exists():
         m = pd.read_csv(EXPERIMENTOS)
         st.dataframe(m, hide_index=True)
-        tabla_descarga(m, "experimentos.csv", "Descargar matriz de experimentos", "dm_exp")
+        tabla_descarga(m, "climateai_experimentos.xlsx", "Descargar matriz de experimentos (.xlsx)", "dm_exp",
+                       titulo="Matriz de experimentos")
     else:
         st.info("Sin matriz de experimentos: presiona Ejecutar análisis.")
 
@@ -199,13 +205,15 @@ with t_sin:
                 f"{(eq['metodo'] != 'nombre igual').sum()} con la tabla de equivalencias); "
                 f"{len(sin)} no tienen pareja en la fuente de emisiones.")
     st.dataframe(sin.rename(columns={"pais_berkeley": "País (Berkeley Earth)", "motivo": "Motivo"}), hide_index=True)
-    tabla_descarga(sin, "sin_emparejar.csv", "Descargar sin_emparejar.csv", "dm_sin")
+    tabla_descarga(sin, "climateai_sin_emparejar.xlsx", "Descargar países sin emparejar (.xlsx)", "dm_sin",
+                   titulo="Países sin emparejar")
 
 # ---- reportes de error (RF-17)
 with t_rep:
     if REPORTES.exists():
         rep = pd.read_csv(REPORTES)
-        st.dataframe(rep.iloc[::-1], hide_index=True)
-        tabla_descarga(rep, "reportes.csv", "Descargar reportes", "dm_rep")
+        encabezados = {"fecha": "Fecha (hora de Cancún)", "pais": "País", "pantalla": "Pantalla", "problema": "Problema"}
+        st.dataframe(rep.iloc[::-1].rename(columns=encabezados), hide_index=True)
+        tabla_descarga(rep, "climateai_reportes.xlsx", "Descargar reportes (.xlsx)", "dm_rep", titulo="Reportes de error")
     else:
         st.info("Todavía no hay reportes. Se envían desde el botón Reportar un error de la barra lateral.")

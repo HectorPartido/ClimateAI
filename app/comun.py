@@ -11,6 +11,7 @@ import csv
 import json
 import os
 import sys
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -25,7 +26,7 @@ if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
 from src.config import (CORTES, DATA_PROCESSED, DIFUSO, INDICADORES, LOG_ENTRENAMIENTO,  # noqa: E402
-                        NIVELES, NIVELES_EXPERTO, RANGOS, REPORTS, RESUMEN)
+                        NIVELES, NIVELES_EXPERTO, RANGOS, REPORTS, RESUMEN, ZONA_HORARIA, ahora)
 from src.models.predict import _artefactos, predecir  # noqa: E402
 
 NIVELES_PAIS = REPORTS / "niveles_pais.csv"
@@ -115,6 +116,67 @@ def opciones_paises() -> tuple[list, dict]:
     return d["pais"].tolist(), dict(zip(d["pais"], d["pais_es"]))
 
 
+def simple(texto: str) -> str:
+    """Minúsculas y sin acentos, para que "mexico" encuentre "México"."""
+    return "".join(c for c in unicodedata.normalize("NFD", str(texto).casefold()) if unicodedata.category(c) != "Mn")
+
+
+def orden_ranking(d: pd.DataFrame, columna: str) -> pd.DataFrame:
+    """De mayor a menor puntaje; en un empate, por nombre en español (A a Z, sin importar acentos).
+    Así el orden es el mismo en Panorama, Ranking y los archivos de Excel."""
+    return d.sort_values([columna, "pais_es"], ascending=[False, True], kind="stable",
+                         key=lambda s: s.map(simple) if s.name == "pais_es" else s)
+
+
+def buscar_pais(texto: str | None) -> str | None:
+    """Clave OWID del país que corresponde a lo que escribió el usuario (sin importar acentos ni mayúsculas).
+    Primero busca el nombre completo; si no, el primer país (en orden alfabético) cuyo nombre empieza con el
+    texto, y al final uno que lo contenga."""
+    if not texto or not str(texto).strip():
+        return None
+    lista, fmt = opciones_paises()
+    if texto in fmt:
+        return texto
+    clave = simple(texto.strip())
+    nombres = [(p, simple(fmt[p]), simple(p)) for p in lista]
+    for prueba in (lambda es, en: clave in (es, en),
+                   lambda es, en: es.startswith(clave) or en.startswith(clave),
+                   lambda es, en: clave in es or clave in en):
+        for p, es, en in nombres:
+            if prueba(es, en):
+                return p
+    return None
+
+
+def _resolver_pais(key: str, respaldo: str | None, despues=None) -> None:
+    """Callback del selector: convierte el texto escrito ("japon") en el país ("Japan")."""
+    valor = st.session_state.get(key)
+    _, fmt = opciones_paises()
+    if valor is not None and valor not in fmt:
+        encontrado = buscar_pais(valor)
+        if encontrado is None:
+            st.session_state[f"{key}_aviso"] = valor
+        st.session_state[key] = encontrado if encontrado is not None else respaldo
+    if despues is not None:
+        despues()
+
+
+def selector_pais(etiqueta: str, key: str, contenedor=None, al_cambiar=None, **opciones):
+    """Selector de país que acepta texto sin acentos (RF-07).
+
+    El filtro propio de Streamlit no ignora acentos ("japon" no muestra "Japón"), así que el selector acepta
+    lo que se escriba y, al presionar Enter, _resolver_pais lo cambia por el país correcto."""
+    contenedor = contenedor or st
+    lista, fmt = opciones_paises()
+    actual = st.session_state.get(key)
+    valor = contenedor.selectbox(etiqueta, lista, format_func=lambda p: fmt.get(p, p), key=key,
+                                 accept_new_options=True, on_change=_resolver_pais,
+                                 args=(key, actual if actual in fmt else None, al_cambiar), **opciones)
+    if (aviso := st.session_state.pop(f"{key}_aviso", None)) is not None:
+        contenedor.warning(f"No se encontró ningún país con «{aviso}».", icon=":material/search_off:")
+    return valor if valor in fmt else None
+
+
 def fila_pais(pais: str) -> pd.Series:
     return paises().set_index("pais").loc[pais]
 
@@ -163,10 +225,12 @@ def guardar_reporte(pais: str, pantalla: str, problema: str) -> None:
         w = csv.writer(f)
         if nuevo:
             w.writerow(["fecha", "pais", "pantalla", "problema"])
-        w.writerow([datetime.now().strftime("%Y-%m-%d %H:%M"), pais, pantalla, problema.strip()])
+        w.writerow([ahora().strftime("%Y-%m-%d %H:%M"), pais, pantalla, problema.strip()])
 
 
-def barra_lateral() -> None:
+def barra_lateral(pantalla_actual: str | None = None) -> None:
+    """pantalla_actual: título de la pantalla abierta; es la que aparece elegida en el reporte de error."""
+    titulos = [v[1] for v in PANTALLAS.values()]
     with st.sidebar:
         st.markdown("### ClimateAI")
         st.caption("Área de Análisis Climático")
@@ -177,7 +241,8 @@ def barra_lateral() -> None:
                 lista, fmt = opciones_paises()
                 pais = st.selectbox("País", ["(ninguno)"] + lista,
                                     format_func=lambda p: fmt.get(p, p))
-                pantalla = st.selectbox("Pantalla", [v[1] for v in PANTALLAS.values()])
+                pantalla = st.selectbox("Pantalla", titulos,
+                                        index=titulos.index(pantalla_actual) if pantalla_actual in titulos else 0)
                 problema = st.text_area("¿Qué está mal?", max_chars=500)
                 if st.form_submit_button("Enviar reporte"):
                     if problema.strip():
@@ -202,17 +267,16 @@ def insignia(nivel: str) -> str:
 def tarjeta_resultado(sistema: str, r: dict, real: dict | None = None) -> None:
     """Puntaje, nivel y comparación con el valor real del país (RF-03)."""
     with st.container(border=True):
-        st.markdown(f"**Prioridad de {SISTEMA[sistema].lower()}**")
-        c1, c2 = st.columns([1, 1])
+        st.markdown(f"**Prioridad de {SISTEMA[sistema].lower()}** &nbsp; {insignia(r['clase_etiqueta'])}",
+                    unsafe_allow_html=True)
         delta = None
         if real is not None:
             dif = r["prediccion"] - real["prediccion"]
-            delta = "sin cambios" if abs(dif) < 0.05 else f"{dif:+.1f} frente al valor real"
-        c1.metric("Puntaje (0 a 100)", f"{r['prediccion']:.1f}", delta=delta,
+            delta = "sin cambios" if abs(dif) < 0.05 else f"{dif:+.1f}"
+        st.metric("Puntaje (0 a 100)", f"{r['prediccion']:.1f}", delta=delta,
                   delta_color="off" if delta == "sin cambios" else "inverse",
-                  delta_arrow="off" if delta == "sin cambios" else "auto")
-        c2.markdown("Nivel")
-        c2.markdown(insignia(r["clase_etiqueta"]), unsafe_allow_html=True)
+                  delta_arrow="off" if delta == "sin cambios" else "auto",
+                  help="La flecha indica cuánto cambió el puntaje frente al valor real del país.")
         if real is not None:
             st.caption(f"Valor real: {real['prediccion']:.1f} ({real['clase_etiqueta']})")
         if r.get("estado") == "no_concluyente":
@@ -260,8 +324,11 @@ def grafica_conjunto(r: dict, sistema: str) -> go.Figure:
     return fig
 
 
-def tabla_descarga(df: pd.DataFrame, nombre_archivo: str, texto: str, key: str) -> None:
-    """Descarga los datos como Excel: hoja "Datos" con formato y hoja "Gráficas" con gráficas automáticas."""
+def tabla_descarga(df: pd.DataFrame, nombre_archivo: str, texto: str, key: str, titulo: str | None = None) -> None:
+    """Descarga los datos como Excel (.xlsx): hoja "Datos" con formato y hoja "Gráficas" con gráficas automáticas.
+
+    titulo: lo que va en la celda A1 después de "ClimateAI: " (con acentos). Si no se da, se arma con el
+    nombre del archivo."""
     from io import BytesIO
 
     from openpyxl import Workbook
@@ -295,9 +362,10 @@ def tabla_descarga(df: pd.DataFrame, nombre_archivo: str, texto: str, key: str) 
     ws = wb.active
     ws.title = "Datos"
     ws.sheet_view.showGridLines = False
-    ws["A1"] = "ClimateAI: " + nombre_archivo.rsplit(".", 1)[0].replace("climateai_", "").replace("_", " ").capitalize()
+    titulo = titulo or nombre_archivo.rsplit(".", 1)[0].replace("climateai_", "").replace("_", " ").capitalize()
+    ws["A1"] = f"ClimateAI: {titulo}"
     ws["A1"].font = Font(bold=True, size=16, color="1F4E79")
-    ws["A2"] = f"{AVISO_PERIODO} Generado el {datetime.now():%d/%m/%Y %H:%M}. {len(df)} filas."
+    ws["A2"] = f"{AVISO_PERIODO} Generado el {ahora():%d/%m/%Y %H:%M} (hora de Cancún). {len(df)} filas."
     ws["A2"].font = Font(italic=True, size=9, color="6B7280")
     ENC = 4                                                       # fila del encabezado
     for j, col in enumerate(df.columns, start=1):
@@ -393,7 +461,8 @@ def tabla_descarga(df: pd.DataFrame, nombre_archivo: str, texto: str, key: str) 
         col = f"puntaje_{s}"
         if col not in df or col_nombre is None:
             continue
-        top = df.nlargest(15, col)[[col_nombre, col]]
+        top = df.assign(_n=df[col_nombre].map(simple)).sort_values([col, "_n"], ascending=[False, True],
+                                                                     kind="stable").head(15)[[col_nombre, col]]
         ini = tabla_aux(f"Mayor prioridad de {SISTEMA[s].lower()}", ["País", "Puntaje (0 a 100)"],
                         top.values.tolist(), "0.0")
         bar = BarChart()
@@ -460,10 +529,12 @@ def ultima_ejecucion() -> str:
     """Fecha de la última vez que terminó src/models/train.py (se lee del registro, no de la fecha del archivo)."""
     if not LOG_ENTRENAMIENTO.exists():
         return "sin registro"
+    # Desde esta versión train.py escribe la hora de Cancún seguida de "-0500". Los registros viejos no traen
+    # la marca; se muestran tal cual (se generaron en las computadoras del equipo, que ya están en Cancún).
     for linea in reversed(LOG_ENTRENAMIENTO.read_text(encoding="utf-8", errors="ignore").splitlines()):
         if "Entrenamiento terminado" in linea:
             try:
                 return datetime.strptime(linea[:19], "%Y-%m-%d %H:%M:%S").strftime("%d/%m/%Y %H:%M")
             except ValueError:
                 break
-    return datetime.fromtimestamp(LOG_ENTRENAMIENTO.stat().st_mtime).strftime("%d/%m/%Y %H:%M")
+    return datetime.fromtimestamp(LOG_ENTRENAMIENTO.stat().st_mtime, ZONA_HORARIA).strftime("%d/%m/%Y %H:%M")

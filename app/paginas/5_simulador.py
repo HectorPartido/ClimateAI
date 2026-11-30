@@ -7,7 +7,7 @@ Requerimientos: RF-01, RF-02, RF-03, RF-05, RF-06, RF-13, RF-14 y gráficas G5 y
 import streamlit as st
 
 from comun import (PAIS_EJEMPLO, SISTEMA, entrada_pais, grafica_conjunto, grafica_reglas, nombre,
-                   opciones_paises, parametros_difusos, percentil, predecir, resultado_pais, tarjeta_resultado)
+                   parametros_difusos, percentil, predecir, resultado_pais, selector_pais, tarjeta_resultado)
 from src.config import SISTEMAS
 from src.models.fuzzy import fuzzificar
 
@@ -27,6 +27,7 @@ def cargar(pais: str) -> None:
     """Llena los controles con los valores reales del país (RF-05, RF-11 y RF-13)."""
     v = entrada_pais(pais)
     st.session_state.sim_base = pais
+    st.session_state.sim_sel = pais          # el selector "Cargar país" muestra siempre el país cargado
     st.session_state.sim_I2 = v["I2"]
     for c in CONTROLES:
         st.session_state[f"sl_{c}"] = v[c]
@@ -47,11 +48,15 @@ elif "sim_base" not in st.session_state:
 st.title("Simulador de prioridad")
 st.caption("Cambia los indicadores de un país y mira cómo cambian sus prioridades de adaptación y de mitigación.")
 
-lista, fmt = opciones_paises()
+# Streamlit borra el valor de un selector cuando se cambia de pantalla; se vuelve a poner el país cargado
+# para que el selector y el texto "País cargado" nunca digan cosas distintas.
+if st.session_state.get("sim_sel") != st.session_state.sim_base:
+    st.session_state.sim_sel = st.session_state.sim_base
+
 c1, c2, c3, c4 = st.columns([3, 2, 1.6, 2.6], vertical_alignment="bottom")
-c1.selectbox("Cargar país", lista, index=None, placeholder="Elige un país para cargar sus valores reales",
-             format_func=lambda p: fmt[p], key="sim_sel", on_change=al_elegir_pais)
-c2.button("Cargar ejemplo (México)", on_click=cargar, args=(PAIS_EJEMPLO,), icon=":material/science:", width="stretch")
+selector_pais("Cargar país", "sim_sel", contenedor=c1, al_cambiar=al_elegir_pais, placeholder="Elige un país")
+c2.button("Ejemplo: México", on_click=cargar, args=(PAIS_EJEMPLO,), icon=":material/science:", width="stretch",
+          help="Carga los valores reales de México")
 c3.button("Restablecer", on_click=lambda: cargar(st.session_state.sim_base), icon=":material/restart_alt:",
           width="stretch", help="Regresa los controles a los valores reales del país cargado")
 st.session_state.setdefault("sim_auto", True)

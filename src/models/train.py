@@ -20,13 +20,15 @@ import logging
 import platform
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from src.config import (DATA_PROCESSED, DATA_RAW, DIFUSO, EXPERIMENTOS, FIGURAS, LOG_ENTRENAMIENTO,  # noqa: E402
-                        MODELS, REPORTS, RESUMEN, SEMILLA, SISTEMAS, asegurar_carpetas, consola_utf8)
+                        MODELS, REPORTS, RESUMEN, SEMILLA, SISTEMAS, SUFIJO_HORA, ZONA_HORARIA, asegurar_carpetas,
+                        consola_utf8)
 
 SUCCESS = 25
 logging.addLevelName(SUCCESS, "SUCCESS")
@@ -49,7 +51,9 @@ def configurar_registro(archivo: Path = LOG_ENTRENAMIENTO) -> None:
     consola = logging.StreamHandler(sys.stdout)
     consola.setFormatter(logging.Formatter("[%(levelname)s] %(message)s"))
     a_archivo = logging.FileHandler(archivo, mode="w", encoding="utf-8")
-    a_archivo.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S"))
+    formato = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", f"%Y-%m-%d %H:%M:%S {SUFIJO_HORA}")
+    formato.converter = lambda segundos: datetime.fromtimestamp(segundos, ZONA_HORARIA).timetuple()  # hora de Cancún
+    a_archivo.setFormatter(formato)
     log.addHandler(consola)
     log.addHandler(a_archivo)
 

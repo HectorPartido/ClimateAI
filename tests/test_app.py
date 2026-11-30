@@ -45,7 +45,7 @@ def test_panorama_kpis():
     kpis = {m.label: m.value for m in at.metric}
     assert kpis["Países analizados"] == "201"
     assert kpis["Grupos de países"] == "4"
-    assert int(kpis["Prioridad crítica de adaptación"]) > 0
+    assert int(kpis["Críticos en adaptación"]) > 0
 
 
 def test_simulador_carga_mexico_por_defecto():
@@ -107,3 +107,89 @@ def test_reportar_un_error_guarda_el_reporte():
     next(b for b in at.sidebar.button if b.label == "Enviar reporte").click().run()
     archivo = Path(os.environ["CLIMATEAI_REPORTES"])
     assert archivo.exists() and "El mapa no carga" in archivo.read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- correcciones del 30/11/2026
+def _comun():
+    import sys
+    sys.path.insert(0, str(APP.parent))
+    import comun
+    return comun
+
+
+@pytest.mark.parametrize("texto, esperado", [("japon", "Japan"), ("MEXICO", "Mexico"), ("peru", "Peru"),
+                                             ("Japón", "Japan"), ("noruega", "Norway"), ("guinea", "Guinea"),
+                                             ("canad", "Canada"), ("zzzz", None), ("", None)])
+def test_busqueda_de_pais_sin_acentos(texto, esperado):
+    assert _comun().buscar_pais(texto) == esperado                  # RF-07
+
+
+def test_selector_cambia_el_texto_escrito_por_el_pais():
+    from unittest import mock
+    comun = _comun()
+    estado = {"pan_busca": "japon"}
+    with mock.patch.object(comun.st, "session_state", estado):
+        comun._resolver_pais("pan_busca", None)
+        assert estado["pan_busca"] == "Japan"                       # "japon" + Enter elige Japón
+        estado["fi_pais"] = "zzzz"
+        comun._resolver_pais("fi_pais", "Mexico")
+        assert estado["fi_pais"] == "Mexico" and estado["fi_pais_aviso"] == "zzzz"   # sin coincidencias: avisa
+
+
+def test_simulador_ejemplo_sincroniza_el_selector():
+    at = abrir("paginas/5_simulador.py")
+    assert at.selectbox(key="sim_sel").value == "Mexico"
+    at.selectbox(key="sim_sel").set_value("Norway").run()
+    assert "Noruega" in " ".join(m.value for m in at.markdown)
+    next(b for b in at.button if b.label == "Ejemplo: México").click().run()
+    assert at.selectbox(key="sim_sel").value == "Mexico"            # antes se quedaba en "Noruega"
+    assert "México" in " ".join(m.value for m in at.markdown)
+
+
+def test_empates_se_ordenan_por_nombre():
+    import sys
+    sys.path.insert(0, str(APP.parent))
+    from comun import orden_ranking, paises, simple
+    for col in ("puntaje_adaptacion", "puntaje_mitigacion"):
+        o = orden_ranking(paises(), col)
+        assert o[col].is_monotonic_decreasing
+        for _, grupo in o.groupby(col, sort=False):
+            nombres = grupo["pais_es"].map(simple).tolist()
+            assert nombres == sorted(nombres)
+
+
+def test_reporte_trae_la_pantalla_abierta():
+    at = abrir("paginas/3_ficha.py")
+    assert at.sidebar.selectbox[1].value == "Ficha de país"
+
+
+def test_descargas_son_xlsx_con_titulo_con_acentos_y_hora_de_cancun():
+    import sys
+    from unittest import mock
+    sys.path.insert(0, str(APP.parent))
+    import comun
+    from openpyxl import load_workbook
+    from io import BytesIO
+    guardado = {}
+    with mock.patch.object(comun.st, "download_button", lambda texto, datos, **kw: guardado.update(datos=datos, **kw)):
+        comun.tabla_descarga(comun.paises()[["pais_es", "puntaje_adaptacion"]].rename(columns={"pais_es": "pais"}),
+                             "climateai_ranking_adaptacion.xlsx", "Exportar Excel (.xlsx)", "k",
+                             titulo="Ranking de adaptación")
+    assert guardado["file_name"].endswith(".xlsx")
+    ws = load_workbook(BytesIO(guardado["datos"]))["Datos"]
+    assert ws["A1"].value == "ClimateAI: Ranking de adaptación"
+    assert "hora de Cancún" in ws["A2"].value
+
+
+def test_botones_de_descarga_no_dicen_csv():
+    for archivo in (APP.parent / "paginas").glob("*.py"):
+        for linea in archivo.read_text(encoding="utf-8").splitlines():
+            if "tabla_descarga(" in linea or '"Exportar' in linea or '"Descargar' in linea:
+                assert "CSV" not in linea and ".csv\"" not in linea, linea
+
+
+def test_hora_de_cancun():
+    from datetime import datetime, timezone
+    from src.config import ahora
+    dif = datetime.now(timezone.utc).replace(tzinfo=None) - ahora().replace(tzinfo=None)
+    assert round(dif.total_seconds() / 3600) == 5

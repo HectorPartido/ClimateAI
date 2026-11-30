@@ -27,5 +27,5 @@ if not secciones:
     st.stop()
 
 navegacion = st.navigation(secciones)
-barra_lateral()
+barra_lateral(navegacion.title)   # el reporte de error ya trae elegida la pantalla abierta
 navegacion.run()
