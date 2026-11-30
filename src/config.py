@@ -7,7 +7,19 @@ Nadie debe escribir rutas absolutas: importen las constantes de este archivo.
     from src.config import DATA_RAW, DATA_PROCESSED, MODELS, SEMILLA
 """
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+# ---------------------------------------------------------------- hora
+# Todas las fechas que ve el usuario van en hora de Cancún. Quintana Roo está en UTC-5 todo el año
+# (sin horario de verano), así que basta un desfase fijo y no hace falta instalar tzdata en Windows.
+ZONA_HORARIA = timezone(timedelta(hours=-5), "Cancún")
+SUFIJO_HORA = "-0500"            # marca que se escribe en logs/entrenamiento.log junto a cada hora
+
+
+def ahora() -> datetime:
+    """Fecha y hora actuales en Cancún, sin importar la zona del servidor (Streamlit Cloud usa UTC)."""
+    return datetime.now(ZONA_HORARIA)
 
 # ---------------------------------------------------------------- rutas
 RAIZ = Path(__file__).resolve().parents[1]

@@ -8,7 +8,8 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from comun import (COLOR_NIVEL, SISTEMA, boton_ir, ir_a, opciones_paises, paises, resumen, tabla_descarga)
+from comun import (COLOR_NIVEL, SISTEMA, boton_ir, ir_a, orden_ranking, paises, resumen, selector_pais,
+                   tabla_descarga)
 from src.config import DATA_PROCESSED, NIVELES, SISTEMAS
 
 d = paises()
@@ -18,16 +19,17 @@ st.title("Panorama")
 st.caption(f"Prioridad climática de {len(d)} países, calculada con datos históricos de temperatura y de emisiones de CO₂.")
 
 # ---- barra superior: búsqueda (RF-07) y exportar informe (RF-09)
-lista, fmt = opciones_paises()
 c1, c2, c3 = st.columns([4, 1.4, 1.6], vertical_alignment="bottom")
-buscado = c1.selectbox("Buscar país", lista, index=None, format_func=lambda p: fmt[p],
-                       placeholder="Escribe el nombre de un país", key="pan_busca")
+# Acepta texto sin acentos: "japon" + Enter elige Japón (RF-07)
+buscado = selector_pais("Buscar país", "pan_busca", contenedor=c1, index=None,
+                        placeholder="Escribe el nombre de un país y presiona Enter")
 if c2.button("Abrir ficha", icon=":material/flag:", disabled=buscado is None, width="stretch"):
     ir_a("ficha", pais_ficha=buscado)
 informe = d[["pais_es", "iso3", "grupo", "puntaje_adaptacion", "nivel_adaptacion", "puntaje_mitigacion",
              "nivel_mitigacion", "I1", "I2", "I3", "I4", "I5", "I6"]].rename(columns={"pais_es": "pais"})
 with c3:
-    tabla_descarga(informe, "climateai_informe_prioridades.csv", "Exportar informe", "pan_informe")
+    tabla_descarga(informe, "climateai_informe_prioridades.xlsx", "Exportar informe (.xlsx)", "pan_informe",
+                   titulo="Informe de prioridades")
 
 # ---- KPIs (RF-03)
 emparejados = len(pd.read_csv(DATA_PROCESSED / "equivalencias_paises.csv"))
@@ -35,15 +37,17 @@ sin_par = len(pd.read_csv(DATA_PROCESSED / "sin_emparejar.csv"))
 silueta = next(e["silueta_train"] for e in r["experimentos"] if e.get("experimento", "").startswith("Exp 2"))
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Países analizados", len(d), border=True, delta_arrow="off", delta_color="off",
-          delta=f"{100 * emparejados / (emparejados + sin_par):.0f} % de los países emparejados",
+          delta=f"{100 * emparejados / (emparejados + sin_par):.0f} % emparejados",
           help=f"{emparejados} de {emparejados + sin_par} países de la fuente de temperatura se emparejaron con la "
                f"fuente de emisiones; {len(d)} tienen los 6 indicadores completos. La lista de los que no se "
                f"emparejaron está en Datos y modelo.")
-k2.metric("Prioridad crítica de adaptación", int((d["nivel_adaptacion"] == "Crítica").sum()), border=True)
-k3.metric("Prioridad crítica de mitigación", int((d["nivel_mitigacion"] == "Crítica").sum()), border=True)
+k2.metric("Críticos en adaptación", int((d["nivel_adaptacion"] == "Crítica").sum()), border=True,
+          help="Países con prioridad de adaptación crítica (75 o más).")
+k3.metric("Críticos en mitigación", int((d["nivel_mitigacion"] == "Crítica").sum()), border=True,
+          help="Países con prioridad de mitigación crítica (75 o más).")
 k4.metric("Grupos de países", 4, border=True, delta_arrow="off", delta_color="off",
-          delta=f"separación {silueta:.2f} (meta 0.35)",
-          help="Qué tan separados quedan los grupos, de 0 a 1: la meta es 0.35 o más.")
+          delta=f"silueta {silueta:.2f}",
+          help="Silueta: qué tan separados quedan los grupos, de 0 a 1. La meta es 0.35 o más.")
 
 # ---- mapa y top 8 (RF-04, G1 y G2)
 sistema = st.segmented_control("Prioridad que se muestra", list(SISTEMAS), format_func=SISTEMA.get,
@@ -74,7 +78,7 @@ with izq:
             ir_a("ficha", pais_ficha=pais)
 
 with der:
-    top = d.nlargest(8, col_p).iloc[::-1]
+    top = orden_ranking(d, col_p).head(8).iloc[::-1]          # empates: por nombre, igual que en el Ranking
     barras = px.bar(top, x=col_p, y="pais_es", orientation="h", color=col_n, color_discrete_map=COLOR_NIVEL,
                     category_orders={col_n: NIVELES}, text=col_p,
                     labels={col_p: "Puntaje (0 a 100)", "pais_es": "", col_n: "Nivel"})

@@ -14,7 +14,7 @@ import streamlit as st
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 
-from comun import COLOR_GRUPO, PAIS_EJEMPLO, boton_ir, ir_a, modelos, opciones_paises, paises, resumen
+from comun import COLOR_GRUPO, PAIS_EJEMPLO, boton_ir, ir_a, modelos, paises, resumen, selector_pais
 from src.config import IND, META_SILUETA_TRAIN, SEMILLA
 from src.data.preprocess import preparar_matriz
 
@@ -93,8 +93,7 @@ if k != 4:
     st.info(f"Exploración con k = {k}: estos grupos no se guardan; las prioridades siguen usando los 4 oficiales.",
             icon=":material/science:")
 
-lista, fmt = opciones_paises()
-pais = st.selectbox("Resaltar un país", lista, format_func=lambda p: fmt[p], key="gr_pais", persist_state="session")
+pais = selector_pais("Resaltar un país", "gr_pais", persist_state="session") or PAIS_EJEMPLO
 
 # ---- G3: dispersión I1 frente a I4 (escala logarítmica) con centroides
 izq, der = st.columns([3, 2], gap="large")
@@ -118,7 +117,7 @@ with izq:
                              marker=dict(symbol="circle-open", size=20, color="#111827", line=dict(width=3))))
     fig.update_layout(height=470, margin=dict(l=0, r=0, t=10, b=0), legend=dict(orientation="h", y=-0.18),
                       xaxis=dict(title="Calentamiento 1970 a 2012 (°C por década)"),
-                      yaxis=dict(title="Emisiones acumuladas 1850 a 2012 (Gt de CO₂, escala log)", type="log"))
+                      yaxis=dict(title="Emisiones 1850 a 2012 (Gt de CO₂, log)", type="log"))   # corto: no se corta
     evento = st.plotly_chart(fig, key="g3", on_select="rerun", selection_mode="points")
     st.caption("Los rombos son el centro de cada grupo. Da clic en un punto para abrir la ficha del país.")
     puntos = evento.selection.points if evento and evento.selection else []

@@ -5,19 +5,13 @@ Rama: feat/panorama-ranking
 Requerimientos: RF-04, RF-07, RF-08, RF-09 y RF-14 (estado sin datos).
 """
 import math
-import unicodedata
 
 import streamlit as st
 
-from comun import SISTEMA, ir_a, paises, resumen, tabla_descarga
+from comun import SISTEMA, ir_a, orden_ranking, paises, resumen, simple, tabla_descarga
 from src.config import NIVELES, SISTEMAS
 
 POR_PAGINA = 12
-
-
-def simple(texto: str) -> str:
-    """Minúsculas y sin acentos, para que "mexico" encuentre "México"."""
-    return "".join(c for c in unicodedata.normalize("NFD", texto.casefold()) if unicodedata.category(c) != "Mn")
 
 
 def primera_pagina() -> None:
@@ -54,7 +48,7 @@ sel_grupos = c4.multiselect("Grupo", sorted(grupos), format_func=grupos.get, key
 
 col_p, col_n = f"puntaje_{orden}", f"nivel_{orden}"
 f = d[d[col_n].isin(niveles or NIVELES) & d["grupo_id"].isin(sel_grupos or grupos)].copy()
-f = f.sort_values(col_p, ascending=False)
+f = orden_ranking(f, col_p)                     # empates: por nombre (A a Z), siempre en el mismo orden
 f.insert(0, "Lugar", range(1, len(f) + 1))
 if busca.strip():                                              # RF-07: búsqueda sin acentos ni mayúsculas
     clave = simple(busca.strip())
@@ -86,7 +80,7 @@ evento = st.dataframe(
         "puntaje_mitigacion": st.column_config.ProgressColumn("Mitigación", min_value=0, max_value=100, format="%.1f",
                                                             width="small"),
         "nivel_mitigacion": st.column_config.TextColumn("Nivel mit."),
-        "grupo": st.column_config.TextColumn("Grupo", width="medium"),
+        "grupo": st.column_config.TextColumn("Grupo", width="large"),
         "I4": st.column_config.NumberColumn("Emisiones (Gt)", format="%.2f", help="Emisiones acumuladas 1850 a 2012"),
         "I5": st.column_config.NumberColumn("Parte mundial (%)", format="%.2f"),
         "I6": st.column_config.NumberColumn("Crecimiento (%)", format="%.1f", help="2003 a 2012 frente a 1993 a 2002"),
@@ -95,14 +89,16 @@ filas = evento.selection.rows if evento and evento.selection else []
 if filas:                                                         # RF-08: la fila abre la ficha
     ir_a("ficha", pais_ficha=vista.iloc[filas[0]]["pais"])
 
-p1, p2, p3, p4 = st.columns([1, 2, 1, 4], vertical_alignment="center")
-p1.button("Anterior", icon=":material/chevron_left:", disabled=pagina <= 1, key="rk_ant",
+p1, p2, p3, p4 = st.columns([1.5, 2.2, 1.5, 2.8], vertical_alignment="center")   # anchas para que no se corte el texto
+p1.button("Anterior", icon=":material/chevron_left:", disabled=pagina <= 1, key="rk_ant", width="stretch",
           on_click=lambda: st.session_state.update(rk_pagina=pagina - 1))
 p2.markdown(f"<div style='text-align:center'>Página {pagina} de {paginas} "
             f"({len(tabla)} {'país' if len(tabla) == 1 else 'países'})</div>",
             unsafe_allow_html=True)
 p3.button("Siguiente", icon=":material/chevron_right:", icon_position="right", disabled=pagina >= paginas,
+          width="stretch",
           key="rk_sig", on_click=lambda: st.session_state.update(rk_pagina=pagina + 1))
 with p4:                                                          # RF-09: exportar las filas filtradas
     tabla_descarga(tabla.drop(columns=["pais"]).rename(columns={"pais_es": "pais"}),
-                   f"climateai_ranking_{orden}.csv", "Exportar CSV", "rk_csv")
+                   f"climateai_ranking_{orden}.xlsx", "Exportar Excel (.xlsx)", "rk_csv",
+                   titulo=f"Ranking de {SISTEMA[orden].lower()}")
