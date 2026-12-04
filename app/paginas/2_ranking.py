@@ -3,15 +3,21 @@
 Responsable: Ismael Alexander Hidalgo Aguilando.
 Rama: feat/panorama-ranking
 Requerimientos: RF-04, RF-07, RF-08, RF-09 y RF-14 (estado sin datos).
+
+La tabla es propia (filas con st.columns) y no un st.dataframe, porque así se puede colorear la barra
+de puntaje según el nivel de cada fila y poner un botón de "ver ficha" por país. Streamlit no ofrece
+doble clic en tablas; el ojo (RF-08) es la acción para abrir la ficha.
 """
 import math
 
 import streamlit as st
 
-from comun import SISTEMA, ir_a, orden_ranking, paises, resumen, simple, tabla_descarga
+from comun import (SISTEMA, colores_nivel, encabezado, insignia, ir_a, orden_ranking, paises,
+                   resumen, simple, tabla_descarga)
 from src.config import NIVELES, SISTEMAS
 
 POR_PAGINA = 12
+RATIOS = [0.5, 0.6, 2.4, 3.0, 3.0, 1.8]   # ojo, lugar, país, adaptación, mitigación, grupo
 
 
 def primera_pagina() -> None:
@@ -31,10 +37,10 @@ st.session_state.setdefault("rk_orden", "adaptacion")
 st.session_state.setdefault("rk_niveles", [])
 st.session_state.setdefault("rk_grupos", [])
 
-st.title("Ranking de países")
-st.caption("Ordena y filtra los países por su prioridad de adaptación o de mitigación. "
-           "Selecciona una fila para abrir la ficha del país.")
+encabezado("Ranking de países", "Ordena y filtra los países por su prioridad de adaptación o de mitigación. "
+                                "Usa el ojo de cada fila para abrir la ficha del país.")
 
+# ---- filtros, agrupados arriba (siempre en el mismo lugar) ----
 c1, c2 = st.columns([2, 3], vertical_alignment="bottom")
 orden = c1.segmented_control("Prioridad a mostrar", list(SISTEMAS), format_func=SISTEMA.get, key="rk_orden",
                              on_change=primera_pagina, required=True, persist_state="session")
@@ -68,36 +74,47 @@ if st.session_state.rk_pagina > paginas:
 pagina = st.session_state.rk_pagina
 vista = tabla.iloc[(pagina - 1) * POR_PAGINA: pagina * POR_PAGINA]
 
-evento = st.dataframe(
-    vista.drop(columns=["pais"]), hide_index=True, on_select="rerun", selection_mode="single-row", key="rk_tabla",
-    height=35 * (len(vista) + 1) + 3,
-    column_config={
-        "Lugar": st.column_config.NumberColumn("Lugar", width="small"),
-        "pais_es": st.column_config.TextColumn("País", width="medium"),
-        "puntaje_adaptacion": st.column_config.ProgressColumn("Adaptación", min_value=0, max_value=100, format="%.1f",
-                                                            width="small"),
-        "nivel_adaptacion": st.column_config.TextColumn("Nivel ad."),
-        "puntaje_mitigacion": st.column_config.ProgressColumn("Mitigación", min_value=0, max_value=100, format="%.1f",
-                                                            width="small"),
-        "nivel_mitigacion": st.column_config.TextColumn("Nivel mit."),
-        "grupo": st.column_config.TextColumn("Grupo", width="large"),
-        "I4": st.column_config.NumberColumn("Emisiones (Gt)", format="%.2f", help="Emisiones acumuladas 1850 a 2012"),
-        "I5": st.column_config.NumberColumn("Parte mundial (%)", format="%.2f"),
-        "I6": st.column_config.NumberColumn("Crecimiento (%)", format="%.1f", help="2003 a 2012 frente a 1993 a 2002"),
-    })
-filas = evento.selection.rows if evento and evento.selection else []
-if filas:                                                         # RF-08: la fila abre la ficha
-    ir_a("ficha", pais_ficha=vista.iloc[filas[0]]["pais"])
+cn = colores_nivel()
 
-p1, p2, p3, p4 = st.columns([1.5, 2.2, 1.5, 2.8], vertical_alignment="center")   # anchas para que no se corte el texto
+
+def celda_barra(puntaje: float, nivel: str) -> str:
+    """Barra de puntaje coloreada por nivel, con el número (mono) y el chip de nivel al lado."""
+    return (f"<div class='rk-cell'><div class='rk-bar'>"
+            f"<div class='rk-fill' style='width:{max(puntaje, 1):.0f}%;background:{cn[nivel]}'></div></div>"
+            f"<span class='rk-num'>{puntaje:.1f}</span>{insignia(nivel)}</div>")
+
+
+# ---- encabezado de la tabla ----
+h = st.columns(RATIOS, vertical_alignment="center")
+h[1].markdown("<span class='rk-head'>#</span>", unsafe_allow_html=True)
+h[2].markdown("<span class='rk-head'>País</span>", unsafe_allow_html=True)
+h[3].markdown(f"<span class='rk-head'>Adaptación{' ▾' if orden == 'adaptacion' else ''}</span>", unsafe_allow_html=True)
+h[4].markdown(f"<span class='rk-head'>Mitigación{' ▾' if orden == 'mitigacion' else ''}</span>", unsafe_allow_html=True)
+h[5].markdown("<span class='rk-head'>Grupo</span>", unsafe_allow_html=True)
+
+# ---- filas: el ojo abre la ficha (RF-08); sin checkbox ni resaltado de selección ----
+for _, row in vista.iterrows():
+    cols = st.columns(RATIOS, vertical_alignment="center")
+    if cols[0].button("", icon=":material/visibility:", key=f"rk_ficha_{row['pais']}", help="Abrir ficha",
+                      width="stretch"):
+        ir_a("ficha", pais_ficha=row["pais"])
+    cols[1].markdown(f"<span class='rk-lugar'>{row['Lugar']}</span>", unsafe_allow_html=True)
+    cols[2].markdown(f"<div class='rk-pais' title=\"{row['pais_es']}\">{row['pais_es']}</div>", unsafe_allow_html=True)
+    cols[3].markdown(celda_barra(row["puntaje_adaptacion"], row["nivel_adaptacion"]), unsafe_allow_html=True)
+    cols[4].markdown(celda_barra(row["puntaje_mitigacion"], row["nivel_mitigacion"]), unsafe_allow_html=True)
+    cols[5].markdown(f"<div class='rk-grupo' title=\"{row['grupo']}\">{row['grupo']}</div>", unsafe_allow_html=True)
+
+st.divider()
+
+# ---- paginación y exportación (RF-09) ----
+p1, p2, p3, p4 = st.columns([1.5, 2.2, 1.5, 2.8], vertical_alignment="center")
 p1.button("Anterior", icon=":material/chevron_left:", disabled=pagina <= 1, key="rk_ant", width="stretch",
           on_click=lambda: st.session_state.update(rk_pagina=pagina - 1))
 p2.markdown(f"<div style='text-align:center'>Página {pagina} de {paginas} "
             f"({len(tabla)} {'país' if len(tabla) == 1 else 'países'})</div>",
             unsafe_allow_html=True)
 p3.button("Siguiente", icon=":material/chevron_right:", icon_position="right", disabled=pagina >= paginas,
-          width="stretch",
-          key="rk_sig", on_click=lambda: st.session_state.update(rk_pagina=pagina + 1))
+          width="stretch", key="rk_sig", on_click=lambda: st.session_state.update(rk_pagina=pagina + 1))
 with p4:                                                          # RF-09: exportar las filas filtradas
     tabla_descarga(tabla.drop(columns=["pais"]).rename(columns={"pais_es": "pais"}),
                    f"climateai_ranking_{orden}.xlsx", "Exportar Excel (.xlsx)", "rk_csv",
