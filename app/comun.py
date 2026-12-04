@@ -329,7 +329,8 @@ def inyectar_css() -> None:
     p = paleta()
     st.markdown(
         "<style>"
-        f":root {{ --marca:{p['marca']}; --borde:{p['borde']}; --secundario:{p['secundario']}; --grid:{p['grid']}; }}"
+        f":root {{ --marca:{p['marca']}; --borde:{p['borde']}; --secundario:{p['secundario']}; --grid:{p['grid']};"
+        f" --texto:{p['texto']}; }}"
         # Cifras y KPIs en monoespaciada (JetBrains Mono)
         '[data-testid="stMetricValue"]{font-family:"JetBrainsMono",ui-monospace,monospace;'
         "font-weight:500;letter-spacing:-0.01em;}"
@@ -351,14 +352,34 @@ def inyectar_css() -> None:
         # Línea de ejemplos de la tarjeta: una sola línea con truncado (mantiene el mismo alto)
         ".card-ej{color:var(--secundario);font-size:0.8rem;white-space:nowrap;overflow:hidden;"
         "text-overflow:ellipsis;}"
-        # Tabla propia del Ranking: encabezado, celda de barra coloreada por nivel y textos
-        ".rk-head{font-weight:700;font-size:0.78rem;color:var(--secundario);text-transform:uppercase;"
-        "letter-spacing:0.03em;}"
-        ".rk-cell{display:flex;align-items:center;gap:8px;}"
-        ".rk-bar{height:8px;border-radius:999px;background:var(--grid);flex:1 1 auto;min-width:36px;overflow:hidden;}"
+        # Tarjetas en una fila: todas igualan a la más alta; el botón se va al fondo con aire encima
+        '[data-testid="stHorizontalBlock"]{align-items:stretch;}'
+        '[data-testid="stColumn"] [data-testid="stVerticalBlockBorderWrapper"]{height:100%;}'
+        '[data-testid="stVerticalBlockBorderWrapper"]>div{height:100%;}'
+        '[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stVerticalBlock"]{height:100%;}'
+        '[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stElementContainer"]:has(.stButton)'
+        "{margin-top:auto;padding-top:0.6rem;}"
+        # Tabla del Ranking (tabla HTML real): estructura, alineación y espaciado consistentes
+        ".rk-tabla{width:100%;border-collapse:collapse;table-layout:fixed;}"
+        ".rk-th{text-align:left;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;"
+        "color:var(--secundario);padding:0 10px 8px;border-bottom:2px solid var(--borde);white-space:nowrap;"
+        "overflow:hidden;text-overflow:ellipsis;}"
+        ".rk-tr{border-bottom:1px solid var(--borde);}"
+        ".rk-tr:hover{background:var(--grid);}"
+        ".rk-td{padding:9px 10px;vertical-align:middle;overflow:hidden;}"
+        ".rk-td-ojo{text-align:center;}"
+        '[data-testid="stMarkdownContainer"] a.rk-ojo{color:var(--secundario);display:inline-flex;}'
+        '[data-testid="stMarkdownContainer"] a.rk-ojo:hover{color:var(--marca);}'
+        '[data-testid="stMarkdownContainer"] a.rk-pais-link{font-weight:600;color:var(--texto);'
+        "text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;}"
+        '[data-testid="stMarkdownContainer"] a.rk-pais-link:hover{color:var(--marca);}'
+        ".rk-grupo-td{color:var(--secundario);font-size:0.82rem;white-space:nowrap;overflow:hidden;"
+        "text-overflow:ellipsis;}"
+        ".rk-cell{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;}"
+        ".rk-bar{height:8px;border-radius:999px;background:var(--grid);flex:1 1 16px;min-width:14px;overflow:hidden;}"
         ".rk-fill{height:100%;border-radius:999px;}"
-        ".rk-num{font-family:'JetBrainsMono',monospace;font-weight:600;font-size:0.84rem;min-width:3.4ch;"
-        "text-align:right;}"
+        ".rk-num{font-family:'JetBrainsMono',monospace;font-weight:600;font-size:0.84rem;min-width:3.2ch;"
+        "text-align:right;white-space:nowrap;}"
         ".rk-lugar{font-family:'JetBrainsMono',monospace;font-weight:600;color:var(--secundario);}"
         ".rk-pais{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}"
         ".rk-grupo{color:var(--secundario);font-size:0.82rem;white-space:nowrap;overflow:hidden;"

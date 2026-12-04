@@ -14,7 +14,11 @@ from comun import (AVISO_PERIODO, INDICADOR, PAIS_EJEMPLO, PLOT_ACENTO, PLOT_EJE
                    percentil, resultado_pais, resumen, selector_pais, series)
 from src.config import IND, SISTEMAS
 
-# País que llega desde Panorama, Ranking o Grupos; si no, el último que se vio (o México)
+# País que llega por el enlace del Ranking (?pais=...) o por session_state desde otras pantallas;
+# si no, el último que se vio (o México).
+if st.query_params.get("pais"):
+    st.session_state.fi_pais = st.query_params["pais"]
+    del st.query_params["pais"]
 if "pais_ficha" in st.session_state:
     st.session_state.fi_pais = st.session_state.pop("pais_ficha")
 st.session_state.setdefault("fi_pais", PAIS_EJEMPLO)

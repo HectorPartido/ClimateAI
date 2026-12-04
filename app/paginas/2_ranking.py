@@ -9,6 +9,8 @@ de puntaje según el nivel de cada fila y poner un botón de "ver ficha" por pa�
 doble clic en tablas; el ojo (RF-08) es la acción para abrir la ficha.
 """
 import math
+from html import escape
+from urllib.parse import quote
 
 import streamlit as st
 
@@ -75,6 +77,10 @@ pagina = st.session_state.rk_pagina
 vista = tabla.iloc[(pagina - 1) * POR_PAGINA: pagina * POR_PAGINA]
 
 cn = colores_nivel()
+# Icono de ojo (SVG, usa currentColor para seguir el color del tema)
+OJO = ('<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+       'stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>'
+       '<circle cx="12" cy="12" r="3"/></svg>')
 
 
 def celda_barra(puntaje: float, nivel: str) -> str:
@@ -84,29 +90,33 @@ def celda_barra(puntaje: float, nivel: str) -> str:
             f"<span class='rk-num'>{puntaje:.1f}</span>{insignia(nivel)}</div>")
 
 
-# ---- encabezado de la tabla ----
-h = st.columns(RATIOS, vertical_alignment="center")
-h[1].markdown("<span class='rk-head'>#</span>", unsafe_allow_html=True)
-h[2].markdown("<span class='rk-head'>País</span>", unsafe_allow_html=True)
-h[3].markdown(f"<span class='rk-head'>Adaptación{' ▾' if orden == 'adaptacion' else ''}</span>", unsafe_allow_html=True)
-h[4].markdown(f"<span class='rk-head'>Mitigación{' ▾' if orden == 'mitigacion' else ''}</span>", unsafe_allow_html=True)
-h[5].markdown("<span class='rk-head'>Grupo</span>", unsafe_allow_html=True)
-st.markdown("<div class='rk-sep-fuerte'></div>", unsafe_allow_html=True)
+def fila_html(row) -> str:
+    """Una fila de la tabla. El ojo y el nombre enlazan a la ficha (?pais=...) (RF-08)."""
+    href = "ficha?pais=" + quote(str(row["pais"]))
+    es, grupo = escape(str(row["pais_es"]), quote=True), escape(str(row["grupo"]), quote=True)
+    return (
+        "<tr class='rk-tr'>"
+        f"<td class='rk-td rk-td-ojo'><a class='rk-ojo' href='{href}' target='_self' title='Abrir ficha'>{OJO}</a></td>"
+        f"<td class='rk-td rk-num'>{int(row['Lugar'])}</td>"
+        f"<td class='rk-td'><a class='rk-pais-link' href='{href}' target='_self' title='{es}'>{es}</a></td>"
+        f"<td class='rk-td'>{celda_barra(row['puntaje_adaptacion'], row['nivel_adaptacion'])}</td>"
+        f"<td class='rk-td'>{celda_barra(row['puntaje_mitigacion'], row['nivel_mitigacion'])}</td>"
+        f"<td class='rk-td rk-grupo-td' title='{grupo}'>{grupo}</td>"
+        "</tr>")
 
-# ---- filas: el ojo abre la ficha (RF-08); sin checkbox ni resaltado de selección ----
-for _, row in vista.iterrows():
-    cols = st.columns(RATIOS, vertical_alignment="center")
-    if cols[0].button("", icon=":material/visibility:", key=f"rk_ficha_{row['pais']}", help="Abrir ficha",
-                      width="stretch"):
-        ir_a("ficha", pais_ficha=row["pais"])
-    cols[1].markdown(f"<span class='rk-lugar'>{row['Lugar']}</span>", unsafe_allow_html=True)
-    cols[2].markdown(f"<div class='rk-pais' title=\"{row['pais_es']}\">{row['pais_es']}</div>", unsafe_allow_html=True)
-    cols[3].markdown(celda_barra(row["puntaje_adaptacion"], row["nivel_adaptacion"]), unsafe_allow_html=True)
-    cols[4].markdown(celda_barra(row["puntaje_mitigacion"], row["nivel_mitigacion"]), unsafe_allow_html=True)
-    cols[5].markdown(f"<div class='rk-grupo' title=\"{row['grupo']}\">{row['grupo']}</div>", unsafe_allow_html=True)
-    st.markdown("<div class='rk-sep'></div>", unsafe_allow_html=True)
 
-st.divider()
+# ---- tabla (HTML): estructura, alineación y espaciado consistentes; el ojo/nombre abren la ficha ----
+ad = "Adaptación ▾" if orden == "adaptacion" else "Adaptación"
+mit = "Mitigación ▾" if orden == "mitigacion" else "Mitigación"
+tabla_html = (
+    "<table class='rk-tabla'>"
+    "<colgroup><col style='width:6%'><col style='width:6%'><col style='width:22%'>"
+    "<col style='width:23%'><col style='width:23%'><col style='width:20%'></colgroup>"
+    "<thead><tr><th class='rk-th'></th><th class='rk-th'>#</th><th class='rk-th'>País</th>"
+    f"<th class='rk-th'>{ad}</th><th class='rk-th'>{mit}</th><th class='rk-th'>Grupo</th></tr></thead>"
+    "<tbody>" + "".join(fila_html(row) for _, row in vista.iterrows()) + "</tbody></table>")
+st.markdown(tabla_html, unsafe_allow_html=True)
+st.write("")
 
 # ---- paginación y exportación (RF-09) ----
 p1, p2, p3, p4 = st.columns([1.5, 2.2, 1.5, 2.8], vertical_alignment="center")
