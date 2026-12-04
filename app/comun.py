@@ -65,7 +65,12 @@ NIVELES_COLOR = {
 # Versión fija y fuerte (modo claro): la usan los archivos de Excel, que no tienen tema, y es el
 # respaldo de cualquier pieza que todavía lea COLOR_NIVEL directamente.
 COLOR_NIVEL = dict(NIVELES_COLOR["light"])
-COLOR_GRUPO = {1: "#457b9d", 2: "#2a9d8f", 3: "#d62828", 4: "#e9a23b", 5: "#7b2cbf", 6: "#6c757d"}
+# Colores de los grupos de países (k-means), por tema. Hasta 6 grupos (k de 3 a 6 + reserva).
+GRUPO_COLOR = {
+    "light": {1: "#0E7490", 2: "#2F9E5B", 3: "#D32F2F", 4: "#E0A030", 5: "#7B4FC0", 6: "#5B6B66"},
+    "dark": {1: "#22D3EE", 2: "#4ADE80", 3: "#F87171", 4: "#FACC15", 5: "#C9A6F7", 6: "#8FA39C"},
+}
+COLOR_GRUPO = dict(GRUPO_COLOR["light"])   # respaldo fijo (Excel y compatibilidad)
 
 # Escala de diseño: medidas que se repiten en TODA la app para que todo se vea consistente.
 ESPACIO = {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24, "xxl": 32}   # px
@@ -95,6 +100,11 @@ def paleta() -> dict:
 def colores_nivel() -> dict:
     """Color de cada nivel (Baja, Media, Alta, Crítica) para el tema activo."""
     return NIVELES_COLOR[tema_actual()]
+
+
+def colores_grupo() -> dict:
+    """Color de cada grupo de países (1..6) para el tema activo."""
+    return GRUPO_COLOR[tema_actual()]
 
 
 def _rgba(hex_color: str, alpha: float) -> str:
