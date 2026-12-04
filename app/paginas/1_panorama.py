@@ -9,9 +9,31 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from comun import (ALTO_PRINCIPAL, SISTEMA, boton_ir, colores_nivel, encabezado, estilo_plotly, ir_a,
-                   paises, paleta, panel_pais, resumen, selector_pais, tabla_descarga)
+from comun import (ALTO_PRINCIPAL, MAPA_FRONTERA, MAPA_OCEANO, MAPA_TIERRA, SISTEMA, boton_ir, colores_nivel,
+                   encabezado, estilo_plotly, ir_a, paises, panel_pais, resumen, selector_pais, tabla_descarga)
 from src.config import DATA_PROCESSED, NIVELES, SISTEMAS
+
+
+@st.cache_data(show_spinner=False)
+def mapa_globo(sistema: str) -> go.Figure:
+    """Globo 3D (proyección ortográfica) con cada país del color de su nivel. La figura es
+    theme-independent y está cacheada: no se reconstruye al cambiar de tema, por eso el cambio de
+    tema es instantáneo. El relieve se sirve desde app/static/world_110m.json (sin internet)."""
+    d = paises()
+    col_p, col_n = f"puntaje_{sistema}", f"nivel_{sistema}"
+    fig = px.choropleth(d, locations="iso3", color=col_n, hover_name="pais_es", custom_data=["pais"],
+                        hover_data={col_p: ":.1f", "grupo": True, "iso3": False, col_n: False},
+                        category_orders={col_n: NIVELES}, color_discrete_map=colores_nivel(),
+                        labels={col_n: "Nivel", col_p: "Puntaje", "grupo": "Grupo"})
+    # Esfera simple: sin halos, estrellas ni degradados. Océano translúcido para ver el contorno.
+    fig.update_geos(projection_type="orthographic", projection_rotation=dict(lon=-100, lat=15, roll=0),
+                    showcountries=True, countrycolor=MAPA_FRONTERA, countrywidth=0.4,
+                    showland=True, landcolor=MAPA_TIERRA, showocean=True, oceancolor=MAPA_OCEANO,
+                    showframe=False, bgcolor="rgba(0,0,0,0)", lataxis_showgrid=False, lonaxis_showgrid=False)
+    fig.update_layout(height=ALTO_PRINCIPAL, margin=dict(l=0, r=0, t=0, b=0),
+                      legend=dict(orientation="h", y=-0.02, title=None))
+    return estilo_plotly(fig)
+
 
 d = paises()
 r = resumen()
@@ -59,26 +81,15 @@ k4.metric("Grupos de países", 4, border=True, delta_arrow="off", delta_color="o
 sistema = st.segmented_control("Prioridad que se muestra", list(SISTEMAS), format_func=SISTEMA.get,
                                default="adaptacion", key="pan_sistema", required=True)
 col_p, col_n = f"puntaje_{sistema}", f"nivel_{sistema}"
-p, cn = paleta(), colores_nivel()
+cn = colores_nivel()
 
-# ---- resultado principal: mapa (G1) a la izquierda, país/ distribución a la derecha ----
+# ---- resultado principal: globo (G1) a la izquierda, país/ distribución a la derecha ----
 izq, der = st.columns([3, 2], gap="large")
 
 with izq:
-    st.markdown("**Mapa de prioridad**")
-    mapa = px.choropleth(d, locations="iso3", color=col_n, hover_name="pais_es", custom_data=["pais"],
-                         hover_data={col_p: ":.1f", "grupo": True, "iso3": False, col_n: False},
-                         category_orders={col_n: NIVELES}, color_discrete_map=cn,
-                         labels={col_n: "Nivel", col_p: "Puntaje", "grupo": "Grupo"})
-    mapa.update_geos(showcountries=True, countrycolor=p["fondo"], showland=True, landcolor=p["tierra"],
-                     showframe=False, projection_type="natural earth", showocean=True, oceancolor=p["oceano"],
-                     projection_rotation=dict(lon=10), lataxis_range=[-58, 85], lonaxis_range=[-170, 190],
-                     bgcolor="rgba(0,0,0,0)")
-    mapa.update_layout(height=ALTO_PRINCIPAL, margin=dict(l=0, r=0, t=0, b=0),
-                       legend=dict(orientation="h", y=-0.02, title=None), clickmode="event+select")
-    estilo_plotly(mapa)
-    evento = st.plotly_chart(mapa, key="g1", on_select="rerun", selection_mode="points",
-                             config={"topojsonURL": "app/static/"})   # mapa local (app/static/world_110m.json)
+    st.markdown("**Mapa de prioridad** — arrastra para girar, usa la rueda para acercar")
+    evento = st.plotly_chart(mapa_globo(sistema), key="g1", on_select="rerun", selection_mode="points",
+                             config={"topojsonURL": "app/static/", "scrollZoom": True})   # relieve local
     st.caption("En gris, territorios sin datos suficientes. Da clic en un país para ver su panel.")
 
 # País a mostrar en el panel: el que se elija en el mapa (RF-16) o, si no, el del buscador. Así el
