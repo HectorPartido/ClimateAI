@@ -6,7 +6,7 @@ Requerimientos: RF-01, RF-02, RF-03, RF-05, RF-06, RF-13, RF-14 y gráficas G5 y
 """
 import streamlit as st
 
-from comun import (PAIS_EJEMPLO, SISTEMA, entrada_pais, grafica_conjunto, grafica_reglas, nombre,
+from comun import (PAIS_EJEMPLO, SISTEMA, encabezado, entrada_pais, grafica_conjunto, grafica_reglas, nombre,
                    parametros_difusos, percentil, predecir, resultado_pais, selector_pais, tarjeta_resultado)
 from src.config import SISTEMAS
 from src.models.fuzzy import fuzzificar
@@ -45,8 +45,8 @@ if "pais_simulador" in st.session_state:
 elif "sim_base" not in st.session_state:
     cargar(PAIS_EJEMPLO)
 
-st.title("Simulador de prioridad")
-st.caption("Cambia los indicadores de un país y mira cómo cambian sus prioridades de adaptación y de mitigación.")
+encabezado("Simulador de prioridad",
+           "Cambia los indicadores de un país y mira cómo cambian sus prioridades de adaptación y de mitigación.")
 
 # Streamlit borra el valor de un selector cuando se cambia de pantalla; se vuelve a poner el país cargado
 # para que el selector y el texto "País cargado" nunca digan cosas distintas.

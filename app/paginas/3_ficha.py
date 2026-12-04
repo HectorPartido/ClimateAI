@@ -9,16 +9,23 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from comun import (AVISO_PERIODO, INDICADOR, PAIS_EJEMPLO, SISTEMA, fila_pais, grafica_escala, grafica_reglas,
-                   insignia, ir_a, nombre, percentil, resultado_pais, resumen, selector_pais, series)
+from comun import (AVISO_PERIODO, INDICADOR, PAIS_EJEMPLO, PLOT_ACENTO, PLOT_EJE, PLOT_TINTA, SISTEMA, _rgba,
+                   encabezado, estilo_plotly, fila_pais, grafica_escala, grafica_reglas, insignia, ir_a, nombre,
+                   percentil, resultado_pais, resumen, selector_pais, series)
 from src.config import IND, SISTEMAS
 
-# País que llega desde Panorama, Ranking o Grupos; si no, el último que se vio (o México)
+# País que llega por el enlace del Ranking (?pais=...) o por session_state desde otras pantallas;
+# si no, el último que se vio (o México).
+if st.query_params.get("pais"):
+    st.session_state.fi_pais = st.query_params["pais"]
+    del st.query_params["pais"]
 if "pais_ficha" in st.session_state:
     st.session_state.fi_pais = st.session_state.pop("pais_ficha")
 st.session_state.setdefault("fi_pais", PAIS_EJEMPLO)
 
-st.title("Ficha de país")
+encabezado("Ficha de país", "Prioridades, indicadores y series históricas de un país.")
+
+# ---- control: elegir país (RF-07) y pasar al simulador (RF-11) ----
 c1, c2 = st.columns([4, 2], vertical_alignment="bottom")
 pais = selector_pais("País", "fi_pais", contenedor=c1, persist_state="session",
                      help="Escribe el nombre (con o sin acentos) y presiona Enter") or PAIS_EJEMPLO
@@ -27,9 +34,9 @@ if c2.button("Abrir en simulador", icon=":material/tune:", width="stretch"):    
 
 f = fila_pais(pais)
 st.markdown(f"### {nombre(pais)}")
-st.caption(f"Grupo de países: **{f['grupo']}**")
+st.caption(f"Grupo de países: {f['grupo']}")
 
-# ---- prioridades con la escala de 4 tramos (G8), explicación y reglas (G7)
+# ---- resultado principal: las dos prioridades con la escala de 4 tramos (G8) y las reglas (G7) ----
 res = {s: resultado_pais(pais, s) for s in SISTEMAS}
 cols = st.columns(2, gap="large")
 for col, s in zip(cols, SISTEMAS):
@@ -37,15 +44,17 @@ for col, s in zip(cols, SISTEMAS):
     with col.container(border=True):
         a, b = st.columns([3, 2], vertical_alignment="center")
         a.markdown(f"**Prioridad de {SISTEMA[s].lower()}**")
-        b.markdown(f"<div style='text-align:right'>{insignia(r['clase_etiqueta'])}</div>", unsafe_allow_html=True)
+        b.markdown(f"<div style='text-align:right'>{insignia(r['clase_etiqueta'])}"
+                   f"<span style='font-family:JetBrainsMono,monospace;font-weight:600;font-size:1.3rem;"
+                   f"margin-left:8px'>{r['prediccion']:.1f}</span></div>", unsafe_allow_html=True)
         st.plotly_chart(grafica_escala(r["prediccion"]), key=f"g8_{s}", config={"displayModeBar": False})
         st.markdown(r["explicacion"])
-        st.markdown("**Por qué** (las 3 reglas más fuertes)")
-        grafica_reglas(r["reglas_activadas"], 3)
+        with st.expander("Por qué: las reglas que más pesan"):
+            grafica_reglas(r["reglas_activadas"], 3)
         if r["estado"] == "no_concluyente":
             st.warning("Resultado no concluyente: ninguna regla se activa con fuerza suficiente.")
 
-# ---- tabla de indicadores con percentil y promedio del grupo (RF-10)
+# ---- detalle: indicadores con percentil y promedio del grupo (RF-10) ----
 st.subheader("Indicadores")
 centro = resumen()["grupos"]["grupos"][str(int(f["grupo_id"]))]["centroide"]
 tabla = pd.DataFrame([{
@@ -65,7 +74,9 @@ st.dataframe(tabla, hide_index=True, column_config={
     "Típico de su grupo": st.column_config.TextColumn("Típico del grupo", width="small",
                                                       help="Centro del grupo calculado por el modelo")})
 
-# ---- series históricas (G6a y G6b)
+# ---- detalle: series históricas (G6a y G6b) ----
+st.subheader("Series históricas")
+NARANJA = "#E8702A"          # anomalía de temperatura: naranja cálido legible en claro y oscuro
 s = series()
 s = s[(s["pais"] == pais) & (s["anio"] <= 2012)]
 g1, g2 = st.columns(2, gap="large")
@@ -76,20 +87,21 @@ with g1:
         st.info("Sin datos de temperatura para este país.")
     else:
         fig = go.Figure()
-        fig.add_vrect(x0=1951, x1=1980, fillcolor="#9ca3af", opacity=0.18, line_width=0,
-                      annotation_text="Periodo de referencia", annotation_position="top left")
+        fig.add_vrect(x0=1951, x1=1980, fillcolor=PLOT_TINTA, opacity=0.12, line_width=0,
+                      annotation_text="Referencia", annotation_position="top left")
         fig.add_trace(go.Scatter(x=t["anio"], y=t["anomalia"], mode="lines", name="Anomalía anual",
-                                 line=dict(color="#e76f51", width=1.2),
+                                 line=dict(color=NARANJA, width=1.2),
                                  hovertemplate="%{x}: %{y:+.2f} °C<extra></extra>"))
         tr = t[t["anio"] >= 1970]
         if len(tr) >= 10:
             m, b0 = np.polyfit(tr["anio"], tr["anomalia"], 1)
             fig.add_trace(go.Scatter(x=[1970, 2012], y=[m * 1970 + b0, m * 2012 + b0], mode="lines",
                                      name=f"Tendencia 1970 a 2012 ({10 * m:+.2f} °C por década)",
-                                     line=dict(color="#111827", width=2.5, dash="dash")))
-        fig.add_hline(y=0, line=dict(color="#6b7280", width=1))
+                                     line=dict(color=PLOT_TINTA, width=2.5, dash="dash")))
+        fig.add_hline(y=0, line=dict(color=PLOT_EJE, width=1))
         fig.update_layout(height=330, margin=dict(l=0, r=0, t=10, b=0), legend=dict(orientation="h", y=-0.2),
                           xaxis=dict(range=[1900, 2012]), yaxis=dict(title="°C"))
+        estilo_plotly(fig)
         st.plotly_chart(fig, key="g6a")
 with g2:
     st.markdown("**Emisiones de CO₂** (millones de toneladas por año)")
@@ -98,9 +110,10 @@ with g2:
         st.info("Sin datos de emisiones para este país.")
     else:
         fig = go.Figure(go.Scatter(x=e["anio"], y=e["co2_mt"], mode="lines", fill="tozeroy",
-                                   line=dict(color="#457b9d", width=1.5), fillcolor="rgba(69,123,157,0.3)",
+                                   line=dict(color=PLOT_ACENTO, width=1.5), fillcolor=_rgba(PLOT_ACENTO, 0.30),
                                    hovertemplate="%{x}: %{y:,.1f} Mt<extra></extra>"))
         fig.update_layout(height=330, margin=dict(l=0, r=0, t=10, b=0), xaxis=dict(range=[1900, 2012]),
                           yaxis=dict(title="Mt de CO₂"))
+        estilo_plotly(fig)
         st.plotly_chart(fig, key="g6b")
 st.caption(AVISO_PERIODO)

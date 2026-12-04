@@ -1,8 +1,8 @@
 {
   "semilla": 42,
   "versiones": {
-    "python": "3.13.2",
-    "numpy": "2.5.4",
+    "python": "3.14.0",
+    "numpy": "2.5.5",
     "pandas": "3.1.1",
     "scikit-learn": "1.9.1",
     "scikit-fuzzy": "0.5.0",
@@ -19,14 +19,14 @@
       "metrica_principal": "Silueta Test: 0.368",
       "metrica_secundaria": "Davies-Bouldin Test: 0.941",
       "metrica_train": "Silueta Train: 0.318",
-      "tiempo": "0.051 s / 0.31 ms",
+      "tiempo": "0.072 s / 0.55 ms",
       "diagnostico": "Subajuste: los grupos no quedan bien separados (silueta en Train < 0.35)",
       "silueta_train": 0.318,
       "silueta_test": 0.368,
       "davies_bouldin_test": 0.941,
       "ari_estabilidad": 0.958,
-      "tiempo_entrenamiento_s": 0.0508,
-      "tiempo_inferencia_ms": 0.309
+      "tiempo_entrenamiento_s": 0.0722,
+      "tiempo_inferencia_ms": 0.551
     },
     {
       "experimento": "Exp 2: Candidato",
@@ -35,14 +35,14 @@
       "metrica_principal": "Silueta Test: 0.382",
       "metrica_secundaria": "Davies-Bouldin Test: 0.814",
       "metrica_train": "Silueta Train: 0.407",
-      "tiempo": "0.010 s / 0.25 ms",
+      "tiempo": "0.036 s / 0.39 ms",
       "diagnostico": "Óptimo: cumple la meta y la separación se mantiene en Test",
       "silueta_train": 0.407,
       "silueta_test": 0.382,
       "davies_bouldin_test": 0.814,
       "ari_estabilidad": 0.822,
-      "tiempo_entrenamiento_s": 0.0103,
-      "tiempo_inferencia_ms": 0.251
+      "tiempo_entrenamiento_s": 0.036,
+      "tiempo_inferencia_ms": 0.394
     },
     {
       "experimento": "Exp 3: Alternativo",
@@ -51,14 +51,14 @@
       "metrica_principal": "Silueta Test: 0.328",
       "metrica_secundaria": "Davies-Bouldin Test: 1.645",
       "metrica_train": "Silueta Train: 0.329",
-      "tiempo": "0.037 s / 0.40 ms",
+      "tiempo": "0.114 s / 0.28 ms",
       "diagnostico": "Subajuste: los grupos no quedan bien separados (silueta en Train < 0.35)",
       "silueta_train": 0.329,
       "silueta_test": 0.328,
       "davies_bouldin_test": 1.645,
       "ari_estabilidad": 1.0,
-      "tiempo_entrenamiento_s": 0.0371,
-      "tiempo_inferencia_ms": 0.401
+      "tiempo_entrenamiento_s": 0.1144,
+      "tiempo_inferencia_ms": 0.28
     },
     {
       "experimento": "Exp 4: Baseline",
@@ -67,11 +67,11 @@
       "metrica_principal": "Concordancia con experto: Ada. 9/20 (45%), Mit. 4/20 (20%)",
       "metrica_secundaria": "F1 macro / Kappa / AUC(>=Alta): Ada. 0.38 / 0.75 / 0.929, Mit. 0.21 / 0.41 / 0.938",
       "metrica_train": "Solo percentiles/cuantiles de Train (cero ajuste sobre Test)",
-      "tiempo": "< 0.01 s / 0.02 ms por país",
+      "tiempo": "< 0.01 s / 0.05 ms por país",
       "diagnostico": "Línea base: no alcanza la meta del 80 %",
       "verificaciones": "Acuerdo de referencia; la explicación usa 1 solo indicador (no cumple el CA6); no detecta casos no concluyentes",
       "tiempo_entrenamiento_s": 0.0,
-      "tiempo_inferencia_ms": 0.018
+      "tiempo_inferencia_ms": 0.05
     },
     {
       "experimento": "Exp 5: Alternativo",
@@ -80,11 +80,11 @@
       "metrica_principal": "Concordancia con experto: Ada. 12/20 (60%), Mit. 4/20 (20%)",
       "metrica_secundaria": "F1 macro / Kappa / AUC(>=Alta): Ada. 0.57 / 0.81 / 0.956, Mit. 0.23 / 0.50 / 1.000",
       "metrica_train": "Solo percentiles/cuantiles de Train (cero ajuste sobre Test)",
-      "tiempo": "< 0.01 s / 0.63 ms por país",
+      "tiempo": "< 0.01 s / 1.01 ms por país",
       "diagnostico": "Subajuste: las reglas/escalas no capturan el criterio del experto (< 80 %); además, más riesgo puede bajar la prioridad",
       "verificaciones": "Cobertura: fuerza dominante mínima 0.54 en 2,000 combinaciones; coherencia: 93 retrocesos en 10,086 pasos (13 bajan de nivel, peor 5.1 puntos); explicación con 2 indicadores: 82/82; acuerdo con Exp 4: Ada. 73%, Mit. 83%",
       "tiempo_entrenamiento_s": 0.0,
-      "tiempo_inferencia_ms": 0.63
+      "tiempo_inferencia_ms": 1.014
     },
     {
       "experimento": "Exp 6: Anterior del equipo",
@@ -93,11 +93,11 @@
       "metrica_principal": "Concordancia con experto: Ada. 13/20 (65%), Mit. 4/20 (20%)",
       "metrica_secundaria": "F1 macro / Kappa / AUC(>=Alta): Ada. 0.62 / 0.83 / 0.956, Mit. 0.23 / 0.50 / 1.000",
       "metrica_train": "Solo percentiles/cuantiles de Train (cero ajuste sobre Test)",
-      "tiempo": "< 0.01 s / 0.64 ms por país",
+      "tiempo": "< 0.01 s / 1.32 ms por país",
       "diagnostico": "Subajuste: las reglas/escalas no capturan el criterio del experto (< 80 %)",
       "verificaciones": "Cobertura: fuerza dominante mínima 0.54 en 2,000 combinaciones; coherencia: 9 retrocesos en 10,086 pasos (0 bajan de nivel, peor 1.1 puntos); explicación con 2 indicadores: 82/82; acuerdo con Exp 4: Ada. 68%, Mit. 83%",
       "tiempo_entrenamiento_s": 0.0,
-      "tiempo_inferencia_ms": 0.636
+      "tiempo_inferencia_ms": 1.322
     },
     {
       "experimento": "Exp 7: Candidato calibrado",
@@ -106,11 +106,11 @@
       "metrica_principal": "Concordancia con experto: Ada. 16/20 (80%), Mit. 19/20 (95%)",
       "metrica_secundaria": "F1 macro / Kappa / AUC(>=Alta): Ada. 0.77 / 0.92 / 0.989, Mit. 0.97 / 0.97 / 1.000",
       "metrica_train": "Solo percentiles/cuantiles de Train (cero ajuste sobre Test)",
-      "tiempo": "< 0.01 s / 0.62 ms por país",
+      "tiempo": "< 0.01 s / 1.37 ms por país",
       "diagnostico": "Óptimo: cumple meta >= 80 % en ambos sistemas y coherencia sin bajadas de nivel",
       "verificaciones": "Cobertura: fuerza dominante mínima 0.54 en 2,000 combinaciones; coherencia: 1 retrocesos en 10,086 pasos (0 bajan de nivel, peor 0.7 puntos); explicación con 2 indicadores: 82/82; acuerdo con Exp 4: Ada. 51%, Mit. 22%",
       "tiempo_entrenamiento_s": 0.0,
-      "tiempo_inferencia_ms": 0.616
+      "tiempo_inferencia_ms": 1.372
     }
   ],
   "lineas_base_agrupamiento": {
@@ -647,9 +647,9 @@
     "llamadas": 402,
     "no_concluyentes": 0,
     "grupo_distinto": 0,
-    "tiempo_ms_promedio": 1.18,
-    "tiempo_ms_p95": 1.49,
-    "tiempo_ms_maximo": 1.98,
+    "tiempo_ms_promedio": 3.08,
+    "tiempo_ms_p95": 4.72,
+    "tiempo_ms_maximo": 6.42,
     "distribucion": {
       "adaptacion": {
         "Baja": 63,
@@ -669,7 +669,7 @@
         "prediccion": 25.6,
         "clase_etiqueta": "Media",
         "confianza_o_score": 1.0,
-        "tiempo_ms": 1.54,
+        "tiempo_ms": 6.19,
         "grupo_kmeans": {
           "id": 1,
           "nombre": "Grandes emisores con calentamiento bajo"
@@ -712,7 +712,7 @@
         "prediccion": 84.1,
         "clase_etiqueta": "Crítica",
         "confianza_o_score": 0.975,
-        "tiempo_ms": 1.24,
+        "tiempo_ms": 4.61,
         "grupo_kmeans": {
           "id": 1,
           "nombre": "Grandes emisores con calentamiento bajo"
@@ -753,5 +753,5 @@
       }
     }
   },
-  "segundos_totales": 26.5
+  "segundos_totales": 50.7
 }

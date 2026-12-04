@@ -14,15 +14,15 @@ import sys
 import pandas as pd
 import streamlit as st
 
-from comun import (INDICADOR, RAIZ, REPORTES, experto, limpiar_cache, paises, parametros_difusos, resumen,
-                   tabla_descarga, ultima_ejecucion)
+from comun import (INDICADOR, RAIZ, REPORTES, encabezado, experto, limpiar_cache, paises, parametros_difusos,
+                   resumen, tabla_descarga, ultima_ejecucion)
 from src.config import (CORTES, DATA_PROCESSED, DATA_RAW, EXPERIMENTOS, FIGURAS, IND, K, META_CONCORDANCIA,
                         META_SILUETA_TEST, META_SILUETA_TRAIN, SEMILLA, SISTEMAS, TEST_SIZE, UMBRAL_NO_CONCLUYENTE)
 from src.models.fuzzy import linea_base
 
 r = resumen()
-st.title("Datos y modelo")
-st.caption("De dónde salen los datos, qué pasos sigue el modelo, qué tan bien funciona y cómo volver a generarlo todo.")
+encabezado("Datos y modelo",
+           "De dónde salen los datos, qué pasos sigue el modelo, qué tan bien funciona y cómo volver a generarlo todo.")
 
 # ---- RF-15: regenerar todo
 c1, c2 = st.columns([3, 2], vertical_alignment="center")
