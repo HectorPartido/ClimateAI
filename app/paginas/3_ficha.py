@@ -9,9 +9,9 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from comun import (AVISO_PERIODO, INDICADOR, PAIS_EJEMPLO, SISTEMA, _rgba, encabezado, estilo_plotly, fila_pais,
-                   grafica_escala, grafica_reglas, insignia, ir_a, nombre, paleta, percentil, resultado_pais,
-                   resumen, selector_pais, series)
+from comun import (AVISO_PERIODO, INDICADOR, PAIS_EJEMPLO, PLOT_ACENTO, PLOT_EJE, PLOT_TINTA, SISTEMA, _rgba,
+                   encabezado, estilo_plotly, fila_pais, grafica_escala, grafica_reglas, insignia, ir_a, nombre,
+                   percentil, resultado_pais, resumen, selector_pais, series)
 from src.config import IND, SISTEMAS
 
 # País que llega desde Panorama, Ranking o Grupos; si no, el último que se vio (o México)
@@ -72,7 +72,6 @@ st.dataframe(tabla, hide_index=True, column_config={
 
 # ---- detalle: series históricas (G6a y G6b) ----
 st.subheader("Series históricas")
-p = paleta()
 NARANJA = "#E8702A"          # anomalía de temperatura: naranja cálido legible en claro y oscuro
 s = series()
 s = s[(s["pais"] == pais) & (s["anio"] <= 2012)]
@@ -84,7 +83,7 @@ with g1:
         st.info("Sin datos de temperatura para este país.")
     else:
         fig = go.Figure()
-        fig.add_vrect(x0=1951, x1=1980, fillcolor=p["secundario"], opacity=0.15, line_width=0,
+        fig.add_vrect(x0=1951, x1=1980, fillcolor=PLOT_TINTA, opacity=0.12, line_width=0,
                       annotation_text="Referencia", annotation_position="top left")
         fig.add_trace(go.Scatter(x=t["anio"], y=t["anomalia"], mode="lines", name="Anomalía anual",
                                  line=dict(color=NARANJA, width=1.2),
@@ -94,8 +93,8 @@ with g1:
             m, b0 = np.polyfit(tr["anio"], tr["anomalia"], 1)
             fig.add_trace(go.Scatter(x=[1970, 2012], y=[m * 1970 + b0, m * 2012 + b0], mode="lines",
                                      name=f"Tendencia 1970 a 2012 ({10 * m:+.2f} °C por década)",
-                                     line=dict(color=p["texto"], width=2.5, dash="dash")))
-        fig.add_hline(y=0, line=dict(color=p["secundario"], width=1))
+                                     line=dict(color=PLOT_TINTA, width=2.5, dash="dash")))
+        fig.add_hline(y=0, line=dict(color=PLOT_EJE, width=1))
         fig.update_layout(height=330, margin=dict(l=0, r=0, t=10, b=0), legend=dict(orientation="h", y=-0.2),
                           xaxis=dict(range=[1900, 2012]), yaxis=dict(title="°C"))
         estilo_plotly(fig)
@@ -107,7 +106,7 @@ with g2:
         st.info("Sin datos de emisiones para este país.")
     else:
         fig = go.Figure(go.Scatter(x=e["anio"], y=e["co2_mt"], mode="lines", fill="tozeroy",
-                                   line=dict(color=p["marca"], width=1.5), fillcolor=_rgba(p["marca"], 0.30),
+                                   line=dict(color=PLOT_ACENTO, width=1.5), fillcolor=_rgba(PLOT_ACENTO, 0.30),
                                    hovertemplate="%{x}: %{y:,.1f} Mt<extra></extra>"))
         fig.update_layout(height=330, margin=dict(l=0, r=0, t=10, b=0), xaxis=dict(range=[1900, 2012]),
                           yaxis=dict(title="Mt de CO₂"))

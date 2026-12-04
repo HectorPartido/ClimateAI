@@ -57,20 +57,21 @@ PALETA = {
              "secundario": "#8FA39C", "marca": "#22D3EE", "grid": "#22352F",
              "tierra": "#243330", "oceano": "#0D1714"},
 }
-# Los 4 niveles, con la misma identidad en TODA la app (mapa, ranking, ficha, grupos, simulador).
-NIVELES_COLOR = {
-    "light": {"Baja": "#2F9E5B", "Media": "#E0B020", "Alta": "#EF8A3A", "Crítica": "#D32F2F"},
-    "dark": {"Baja": "#4ADE80", "Media": "#FACC15", "Alta": "#FB923C", "Crítica": "#F87171"},
-}
-# Versión fija y fuerte (modo claro): la usan los archivos de Excel, que no tienen tema, y es el
-# respaldo de cualquier pieza que todavía lea COLOR_NIVEL directamente.
-COLOR_NIVEL = dict(NIVELES_COLOR["light"])
-# Colores de los grupos de países (k-means), por tema. Hasta 6 grupos (k de 3 a 6 + reserva).
-GRUPO_COLOR = {
-    "light": {1: "#0E7490", 2: "#2F9E5B", 3: "#D32F2F", 4: "#E0A030", 5: "#7B4FC0", 6: "#5B6B66"},
-    "dark": {1: "#22D3EE", 2: "#4ADE80", 3: "#F87171", 4: "#FACC15", 5: "#C9A6F7", 6: "#8FA39C"},
-}
-COLOR_GRUPO = dict(GRUPO_COLOR["light"])   # respaldo fijo (Excel y compatibilidad)
+# Los 4 niveles, con UNA sola paleta legible en claro y oscuro (misma identidad en toda la app:
+# mapa, ranking, ficha, grupos, simulador). Al no depender del tema, las gráficas no se recolorean
+# al cambiar de modo, así el cambio de tema es instantáneo. Siempre acompañados de texto (accesible).
+COLOR_NIVEL = {"Baja": "#2FA866", "Media": "#E0B020", "Alta": "#EF8A3A", "Crítica": "#E24A43"}
+# Colores de los grupos de países (k-means), 1..6, también únicos y legibles en ambos modos.
+COLOR_GRUPO = {1: "#1C9AA8", 2: "#2FA866", 3: "#E24A43", 4: "#E0B020", 5: "#8B5CF6", 6: "#7A8A84"}
+
+# Colores theme-independent para las figuras de Plotly (no cambian al togglear el tema).
+PLOT_TINTA = "#808A86"                     # texto, ejes y trazos neutros
+PLOT_GRID = "rgba(128,138,134,0.22)"       # rejilla translúcida
+PLOT_EJE = "rgba(128,138,134,0.45)"        # líneas de eje
+PLOT_ACENTO = "#1AA6BF"                    # acento de marca legible en claro y oscuro
+MAPA_TIERRA = "#9AA5A0"                     # territorios sin datos (gris neutro)
+MAPA_OCEANO = "rgba(128,138,134,0.10)"      # océano apenas distinto del fondo (deja ver el contorno)
+MAPA_FRONTERA = "rgba(128,138,134,0.55)"    # fronteras finas
 
 # Escala de diseño: medidas que se repiten en TODA la app para que todo se vea consistente.
 ESPACIO = {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24, "xxl": 32}   # px
@@ -98,13 +99,13 @@ def paleta() -> dict:
 
 
 def colores_nivel() -> dict:
-    """Color de cada nivel (Baja, Media, Alta, Crítica) para el tema activo."""
-    return NIVELES_COLOR[tema_actual()]
+    """Color de cada nivel (Baja, Media, Alta, Crítica). Paleta única, legible en claro y oscuro."""
+    return COLOR_NIVEL
 
 
 def colores_grupo() -> dict:
-    """Color de cada grupo de países (1..6) para el tema activo."""
-    return GRUPO_COLOR[tema_actual()]
+    """Color de cada grupo de países (1..6). Paleta única, legible en claro y oscuro."""
+    return COLOR_GRUPO
 
 
 def _rgba(hex_color: str, alpha: float) -> str:
@@ -359,6 +360,11 @@ def inyectar_css() -> None:
         ".rk-pais{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}"
         ".rk-grupo{color:var(--secundario);font-size:0.82rem;white-space:nowrap;overflow:hidden;"
         "text-overflow:ellipsis;}"
+        # Separador de fila del Ranking: línea un poco más gruesa para distinguir las filas
+        ".rk-sep{border-bottom:1.5px solid var(--borde);margin:2px 0 4px;}"
+        ".rk-sep-fuerte{border-bottom:2px solid var(--secundario);margin:2px 0 6px;opacity:0.6;}"
+        # Tablas nativas: marco un poco más marcado y esquinas suaves (mejor acomodadas)
+        '[data-testid="stDataFrame"]{border:1.5px solid var(--borde);border-radius:8px;}'
         "h1{letter-spacing:-0.02em;}"
         "</style>", unsafe_allow_html=True)
 
@@ -371,23 +377,23 @@ def encabezado(titulo: str, descripcion: str | None = None) -> None:
 
 
 def estilo_plotly(fig: go.Figure) -> go.Figure:
-    """Da a una figura de Plotly la identidad del tablero: tipografía, fondo transparente y rejilla del
-    tema activo. No toca tamaños ni márgenes; eso lo decide cada gráfica."""
-    p = paleta()
-    fig.update_layout(font=dict(family="Inter, sans-serif", color=p["texto"], size=13),
+    """Da a una figura de Plotly la identidad del tablero SIN depender del tema: fondo transparente
+    (el fondo lo pone el tema vía CSS), tipografía Inter y rejilla/ejes en gris neutro que se lee en
+    claro y oscuro. Así la figura no se recolorea al cambiar de tema y puede cachearse."""
+    fig.update_layout(font=dict(family="Inter, sans-serif", color=PLOT_TINTA, size=13),
                       paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                      legend=dict(font=dict(color=p["texto"])),
+                      legend=dict(font=dict(color=PLOT_TINTA)),
                       hoverlabel=dict(font=dict(family="Inter, sans-serif")))
-    fig.update_xaxes(gridcolor=p["grid"], zerolinecolor=p["grid"], linecolor=p["borde"])
-    fig.update_yaxes(gridcolor=p["grid"], zerolinecolor=p["grid"], linecolor=p["borde"])
+    fig.update_xaxes(gridcolor=PLOT_GRID, zerolinecolor=PLOT_GRID, linecolor=PLOT_EJE)
+    fig.update_yaxes(gridcolor=PLOT_GRID, zerolinecolor=PLOT_GRID, linecolor=PLOT_EJE)
     return fig
 
 
 def insignia(nivel: str) -> str:
-    """Chip del nivel con su color del tema y texto siempre visible (accesible para daltonismo)."""
-    color = colores_nivel().get(nivel, paleta()["secundario"])
-    oscuro = nivel in ("Media", "Alta") or tema_actual() == "dark"
-    texto = "#0B1412" if oscuro else "#FFFFFF"
+    """Chip del nivel con la paleta única y texto siempre visible (accesible para daltonismo).
+    El color del texto depende del nivel (no del tema), porque el fondo del chip es opaco."""
+    color = colores_nivel().get(nivel, PLOT_TINTA)
+    texto = "#0B1412" if nivel in ("Media", "Alta") else "#FFFFFF"
     return f"<span class='nivel-chip' style='background:{color};color:{texto}'>{nivel}</span>"
 
 
@@ -429,18 +435,18 @@ def tarjeta_resultado(sistema: str, r: dict, real: dict | None = None) -> None:
 
 def grafica_escala(puntaje: float, altura: int = 130) -> go.Figure:
     """G8: barra de 4 tramos con el puntaje marcado."""
-    cn, p = colores_nivel(), paleta()
+    cn = colores_nivel()
     fig = go.Figure()
     bordes = [0, *CORTES, 100]
     for (a, b), nivel in zip(zip(bordes[:-1], bordes[1:]), NIVELES):
-        oscuro = nivel in ("Media", "Alta") or tema_actual() == "dark"
+        oscuro = nivel in ("Media", "Alta")
         fig.add_trace(go.Bar(x=[b - a], y=[""], base=a, orientation="h", marker_color=cn[nivel],
                              name=nivel, hovertemplate=f"{nivel}: {a} a {b}<extra></extra>", showlegend=False,
                              text=nivel, textposition="inside", insidetextanchor="middle",
                              insidetextfont=dict(color="#0B1412" if oscuro else "#FFFFFF")))
     fig.add_annotation(x=puntaje, y=1, yref="paper", yanchor="bottom", text=f"<b>{puntaje:.1f}</b>",
-                       showarrow=True, arrowhead=2, arrowsize=1.2, arrowwidth=2, arrowcolor=p["texto"], ax=0, ay=-24,
-                       font=dict(size=13, color=p["texto"]))
+                       showarrow=True, arrowhead=2, arrowsize=1.2, arrowwidth=2, arrowcolor=PLOT_TINTA, ax=0, ay=-24,
+                       font=dict(size=13, color=PLOT_TINTA))
     fig.update_layout(barmode="overlay", height=altura, margin=dict(l=8, r=16, t=52, b=26),
                       xaxis=dict(range=[0, 100], tickvals=[0, *CORTES, 100], fixedrange=True),
                       yaxis=dict(visible=False, fixedrange=True))
@@ -456,15 +462,15 @@ def grafica_reglas(reglas: list, n: int) -> None:
 def grafica_conjunto(r: dict, sistema: str) -> go.Figure:
     """G5: funciones de salida, conjunto agregado y centroide."""
     from src.models.fuzzy import SALIDA, U
-    cn, p = colores_nivel(), paleta()
+    cn = colores_nivel()
     fig = go.Figure()
     for nivel, mu in SALIDA.items():
         fig.add_trace(go.Scatter(x=U, y=mu, mode="lines", name=nivel,
                                  line=dict(color=cn[nivel], dash="dot", width=1.5)))
     ca = r["conjunto_agregado"]
     fig.add_trace(go.Scatter(x=ca["x"], y=ca["mu"], mode="lines", fill="tozeroy", name="Conjunto agregado",
-                             line=dict(color=p["marca"], width=1.5), fillcolor=_rgba(p["marca"], 0.30)))
-    fig.add_vline(x=ca["centroide"], line=dict(color=p["texto"], width=2),
+                             line=dict(color=PLOT_ACENTO, width=1.5), fillcolor=_rgba(PLOT_ACENTO, 0.30)))
+    fig.add_vline(x=ca["centroide"], line=dict(color=PLOT_TINTA, width=2),
                   annotation_text=f"Centroide {ca['centroide']:.1f}", annotation_position="top")
     fig.update_layout(height=320, margin=dict(l=0, r=0, t=30, b=0), yaxis=dict(range=[0, 1.08], title="Pertenencia"),
                       xaxis=dict(title=f"Prioridad de {SISTEMA[sistema].lower()} (0 a 100)"),

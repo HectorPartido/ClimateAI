@@ -91,6 +91,7 @@ h[2].markdown("<span class='rk-head'>País</span>", unsafe_allow_html=True)
 h[3].markdown(f"<span class='rk-head'>Adaptación{' ▾' if orden == 'adaptacion' else ''}</span>", unsafe_allow_html=True)
 h[4].markdown(f"<span class='rk-head'>Mitigación{' ▾' if orden == 'mitigacion' else ''}</span>", unsafe_allow_html=True)
 h[5].markdown("<span class='rk-head'>Grupo</span>", unsafe_allow_html=True)
+st.markdown("<div class='rk-sep-fuerte'></div>", unsafe_allow_html=True)
 
 # ---- filas: el ojo abre la ficha (RF-08); sin checkbox ni resaltado de selección ----
 for _, row in vista.iterrows():
@@ -103,6 +104,7 @@ for _, row in vista.iterrows():
     cols[3].markdown(celda_barra(row["puntaje_adaptacion"], row["nivel_adaptacion"]), unsafe_allow_html=True)
     cols[4].markdown(celda_barra(row["puntaje_mitigacion"], row["nivel_mitigacion"]), unsafe_allow_html=True)
     cols[5].markdown(f"<div class='rk-grupo' title=\"{row['grupo']}\">{row['grupo']}</div>", unsafe_allow_html=True)
+    st.markdown("<div class='rk-sep'></div>", unsafe_allow_html=True)
 
 st.divider()
 

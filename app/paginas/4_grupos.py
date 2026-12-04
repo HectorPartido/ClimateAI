@@ -14,8 +14,8 @@ import streamlit as st
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 
-from comun import (PAIS_EJEMPLO, boton_ir, colores_grupo, colores_nivel, encabezado, estilo_plotly, ir_a,
-                   modelos, paises, paleta, resumen, selector_pais)
+from comun import (PAIS_EJEMPLO, PLOT_ACENTO, PLOT_TINTA, boton_ir, colores_grupo, colores_nivel, encabezado,
+                   estilo_plotly, ir_a, modelos, paises, resumen, selector_pais)
 from src.config import IND, META_SILUETA_TRAIN, SEMILLA
 from src.data.preprocess import preparar_matriz
 
@@ -96,7 +96,7 @@ if k != 4:
     st.info(f"Exploración con k = {k}: estos grupos no se guardan; las prioridades siguen usando los 4 oficiales.",
             icon=":material/science:")
 
-cg, pal = colores_grupo(), paleta()
+cg = colores_grupo()
 
 # ---- G3: dispersión I1 frente a I4 (escala logarítmica) con centroides ----
 izq, der = st.columns([3, 2], gap="large")
@@ -107,18 +107,18 @@ with izq:
         sub = d[d["g"] == g]
         fig.add_trace(go.Scatter(
             x=sub["I1"], y=sub["I4"] + 0.001, mode="markers", name=nombres[g], customdata=sub[["pais", "pais_es"]],
-            marker=dict(size=8, color=cg[g], opacity=0.75, line=dict(width=0.5, color=pal["superficie"])),
+            marker=dict(size=8, color=cg[g], opacity=0.8, line=dict(width=0.5, color="rgba(255,255,255,0.35)")),
             hovertemplate="<b>%{customdata[1]}</b><br>Calentamiento: %{x:.3f} °C por década<br>"
                           "Emisiones acumuladas: %{y:,.2f} Gt<extra>" + nombres[g] + "</extra>"))
         c = centros[g]
         fig.add_trace(go.Scatter(x=[c["I1"]], y=[c["I4"] + 0.001], mode="markers", showlegend=False,
                                  marker=dict(symbol="diamond", size=16, color=cg[g],
-                                             line=dict(width=2, color=pal["texto"])),
+                                             line=dict(width=2, color=PLOT_TINTA)),
                                  hovertemplate=f"Centro de {nombres[g]}<extra></extra>"))
     p = d[d["pais"] == pais].iloc[0]
     fig.add_trace(go.Scatter(x=[p["I1"]], y=[p["I4"] + 0.001], mode="markers+text", text=[p["pais_es"]],
                              textposition="top center", showlegend=False, hoverinfo="skip",
-                             marker=dict(symbol="circle-open", size=20, color=pal["texto"], line=dict(width=3))))
+                             marker=dict(symbol="circle-open", size=20, color=PLOT_TINTA, line=dict(width=3))))
     fig.update_layout(height=470, margin=dict(l=0, r=0, t=10, b=0), legend=dict(orientation="h", y=-0.18),
                       xaxis=dict(title="Calentamiento 1970 a 2012 (°C por década)"),
                       yaxis=dict(title="Emisiones 1850 a 2012 (Gt de CO₂, log)", type="log"))
@@ -144,7 +144,7 @@ with der:
     st.markdown("**¿Cuántos grupos separan mejor?**")
     s = siluetas()
     g4 = go.Figure(go.Bar(x=s["k"], y=s["silueta"], text=s["silueta"].round(3), textposition="outside",
-                          marker_color=[pal["marca"] if x == 4 else pal["secundario"] for x in s["k"]],
+                          marker_color=[PLOT_ACENTO if x == 4 else PLOT_TINTA for x in s["k"]],
                           hovertemplate="k = %{x}: %{y:.3f}<extra></extra>"))
     g4.add_hline(y=META_SILUETA_TRAIN, line=dict(color=colores_nivel()["Crítica"], dash="dash"))
     g4.update_layout(height=260, margin=dict(l=0, r=0, t=10, b=0), yaxis=dict(range=[0, 0.6], title="Silueta (Train)"),
