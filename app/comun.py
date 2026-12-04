@@ -45,8 +45,63 @@ PANTALLAS = {
 }
 
 SISTEMA = {"adaptacion": "Adaptación", "mitigacion": "Mitigación"}
-COLOR_NIVEL = {"Baja": "#2a9d8f", "Media": "#e9c46a", "Alta": "#f4a261", "Crítica": "#d62828"}
+
+# ---------------------------------------------------------------- sistema de diseño (tema + colores)
+# Paleta por tema. El usuario cambia entre claro y oscuro desde el menú de Streamlit; el código lee
+# el tema activo con tema_actual() y elige los colores que se leen bien en ese modo.
+PALETA = {
+    "light": {"fondo": "#F7F9F8", "superficie": "#FFFFFF", "borde": "#DDE5E1", "texto": "#12201C",
+              "secundario": "#5B6B66", "marca": "#0E7490", "grid": "#E6ECEA",
+              "tierra": "#E3E8E6", "oceano": "#EFF4F6"},
+    "dark": {"fondo": "#0B1412", "superficie": "#121F1B", "borde": "#1F332D", "texto": "#E6F0EC",
+             "secundario": "#8FA39C", "marca": "#22D3EE", "grid": "#22352F",
+             "tierra": "#243330", "oceano": "#0D1714"},
+}
+# Los 4 niveles, con la misma identidad en TODA la app (mapa, ranking, ficha, grupos, simulador).
+NIVELES_COLOR = {
+    "light": {"Baja": "#2F9E5B", "Media": "#E0B020", "Alta": "#EF8A3A", "Crítica": "#D32F2F"},
+    "dark": {"Baja": "#4ADE80", "Media": "#FACC15", "Alta": "#FB923C", "Crítica": "#F87171"},
+}
+# Versión fija y fuerte (modo claro): la usan los archivos de Excel, que no tienen tema, y es el
+# respaldo de cualquier pieza que todavía lea COLOR_NIVEL directamente.
+COLOR_NIVEL = dict(NIVELES_COLOR["light"])
 COLOR_GRUPO = {1: "#457b9d", 2: "#2a9d8f", 3: "#d62828", 4: "#e9a23b", 5: "#7b2cbf", 6: "#6c757d"}
+
+# Escala de diseño: medidas que se repiten en TODA la app para que todo se vea consistente.
+ESPACIO = {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24, "xxl": 32}   # px
+RADIO = 10          # px, radio de tarjetas y controles propios
+ALTO_KPI = 120      # px, alto fijo de las tarjetas de KPI (todas iguales en una fila)
+ALTO_PRINCIPAL = 440  # px, alto del elemento principal (mapa de Panorama y su panel al lado)
+ALTO_FILA = 35      # px, alto de fila de las tablas
+
+
+def tema_actual() -> str:
+    """'light' o 'dark' según el tema activo. Si no se puede leer (p. ej. en las pruebas), usa la base de config."""
+    try:
+        tipo = getattr(getattr(st, "context", None), "theme", None)
+        tipo = getattr(tipo, "type", None)
+        if tipo in ("light", "dark"):
+            return tipo
+    except Exception:
+        pass
+    return "dark" if (st.get_option("theme.base") == "dark") else "light"
+
+
+def paleta() -> dict:
+    """Colores de la interfaz para el tema activo."""
+    return PALETA[tema_actual()]
+
+
+def colores_nivel() -> dict:
+    """Color de cada nivel (Baja, Media, Alta, Crítica) para el tema activo."""
+    return NIVELES_COLOR[tema_actual()]
+
+
+def _rgba(hex_color: str, alpha: float) -> str:
+    """Pasa un color #rrggbb a 'rgba(r,g,b,alpha)' para rellenos translúcidos de Plotly."""
+    h = hex_color.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return f"rgba({r},{g},{b},{alpha})"
 INDICADOR = {
     "I1": ("Calentamiento", "°C por década", "tendencia de 1970 a 2012"),
     "I2": ("Anomalía", "°C", "2003 a 2012 frente a 1951 a 1980"),
@@ -56,8 +111,7 @@ INDICADOR = {
     "I6": ("Crecimiento de emisiones", "%", "2003 a 2012 frente a 1993 a 2002"),
 }
 AVISO_PERIODO = "Periodo histórico 1850 a 2012; no es un pronóstico."
-AVISO_IA = ("Las prioridades las calcula un modelo de inteligencia artificial a partir de datos históricos. "
-            "Puede equivocarse: la decisión final es del analista.")
+AVISO_IA = "Prioridades calculadas por un modelo de inteligencia artificial; la decisión final es del analista."
 
 
 # ---------------------------------------------------------------- datos (con caché)
@@ -230,10 +284,11 @@ def guardar_reporte(pais: str, pantalla: str, problema: str) -> None:
 
 def barra_lateral(pantalla_actual: str | None = None) -> None:
     """pantalla_actual: título de la pantalla abierta; es la que aparece elegida en el reporte de error."""
+    inyectar_css()
     titulos = [v[1] for v in PANTALLAS.values()]
     with st.sidebar:
-        st.markdown("### ClimateAI")
-        st.caption("Área de Análisis Climático")
+        st.markdown("<div class='marca'>ClimateAI</div>"
+                    "<div class='marca-sub'>Área de Análisis Climático</div>", unsafe_allow_html=True)
         st.warning(AVISO_PERIODO, icon=":material/history:")
         st.info(AVISO_IA, icon=":material/smart_toy:")
         with st.popover("Reportar un error", icon=":material/flag:", width="stretch"):
@@ -250,18 +305,97 @@ def barra_lateral(pantalla_actual: str | None = None) -> None:
                         st.success("Gracias, el reporte quedó guardado.")
                     else:
                         st.error("Escribe qué está mal antes de enviar.")
-        st.markdown("**Fuentes de datos**")
-        st.caption("Temperatura: [Berkeley Earth](https://berkeleyearth.org/data/) (licencia CC BY-NC-SA 4.0).  \n"
-                   "Emisiones de CO₂: [Our World in Data](https://ourworldindata.org/co2-emissions) con datos del "
-                   "Global Carbon Project (licencia CC BY 4.0).")
+        with st.expander("Fuentes de datos", icon=":material/menu_book:"):
+            st.caption("Temperatura: [Berkeley Earth](https://berkeleyearth.org/data/) (licencia CC BY-NC-SA 4.0).  \n"
+                       "Emisiones de CO₂: [Our World in Data](https://ourworldindata.org/co2-emissions) con datos del "
+                       "Global Carbon Project (licencia CC BY 4.0).")
 
 
 # ---------------------------------------------------------------- piezas visuales
+def inyectar_css() -> None:
+    """CSS global del tablero. Se llama en cada recarga (desde barra_lateral), así los colores siguen
+    al tema activo. Usa clases propias y evita depender de detalles internos de Streamlit."""
+    p = paleta()
+    st.markdown(
+        "<style>"
+        f":root {{ --marca:{p['marca']}; --borde:{p['borde']}; --secundario:{p['secundario']}; --grid:{p['grid']}; }}"
+        # Cifras y KPIs en monoespaciada (JetBrains Mono)
+        '[data-testid="stMetricValue"]{font-family:"JetBrainsMono",ui-monospace,monospace;'
+        "font-weight:500;letter-spacing:-0.01em;}"
+        '[data-testid="stMetricLabel"] p{font-weight:600;color:var(--secundario);}'
+        # Texto auxiliar en el gris secundario del tema
+        '[data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] p{color:var(--secundario);}'
+        # Chip de nivel: siempre lleva texto, no solo color (accesible)
+        ".nivel-chip{display:inline-block;padding:1px 10px;border-radius:999px;font-weight:600;"
+        "font-size:0.78rem;letter-spacing:0.01em;white-space:nowrap;line-height:1.55;}"
+        # Marca de la barra lateral
+        ".marca{font-weight:700;font-size:1.25rem;letter-spacing:-0.02em;color:var(--marca);}"
+        ".marca-sub{color:var(--secundario);font-size:0.8rem;margin-bottom:0.6rem;}"
+        # Tarjetas de KPI: todas con el mismo alto en una fila, aunque no todas tengan línea secundaria
+        f'[data-testid="stMetric"]{{min-height:{ALTO_KPI}px;}}'
+        # Tarjeta genérica: título en una línea y subtítulo a dos líneas, con truncado (evita deformar)
+        ".card-titulo{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}"
+        ".card-sub{color:var(--secundario);font-size:0.86rem;line-height:1.35;min-height:2.65em;"
+        "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}"
+        # Tabla propia del Ranking: encabezado, celda de barra coloreada por nivel y textos
+        ".rk-head{font-weight:700;font-size:0.78rem;color:var(--secundario);text-transform:uppercase;"
+        "letter-spacing:0.03em;}"
+        ".rk-cell{display:flex;align-items:center;gap:8px;}"
+        ".rk-bar{height:8px;border-radius:999px;background:var(--grid);flex:1 1 auto;min-width:36px;overflow:hidden;}"
+        ".rk-fill{height:100%;border-radius:999px;}"
+        ".rk-num{font-family:'JetBrainsMono',monospace;font-weight:600;font-size:0.84rem;min-width:3.4ch;"
+        "text-align:right;}"
+        ".rk-lugar{font-family:'JetBrainsMono',monospace;font-weight:600;color:var(--secundario);}"
+        ".rk-pais{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}"
+        ".rk-grupo{color:var(--secundario);font-size:0.82rem;white-space:nowrap;overflow:hidden;"
+        "text-overflow:ellipsis;}"
+        "h1{letter-spacing:-0.02em;}"
+        "</style>", unsafe_allow_html=True)
+
+
+def encabezado(titulo: str, descripcion: str | None = None) -> None:
+    """Encabezado estándar de pantalla: el título (uno por pantalla) y una línea de contexto."""
+    st.title(titulo)
+    if descripcion:
+        st.caption(descripcion)
+
+
+def estilo_plotly(fig: go.Figure) -> go.Figure:
+    """Da a una figura de Plotly la identidad del tablero: tipografía, fondo transparente y rejilla del
+    tema activo. No toca tamaños ni márgenes; eso lo decide cada gráfica."""
+    p = paleta()
+    fig.update_layout(font=dict(family="Inter, sans-serif", color=p["texto"], size=13),
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+                      legend=dict(font=dict(color=p["texto"])),
+                      hoverlabel=dict(font=dict(family="Inter, sans-serif")))
+    fig.update_xaxes(gridcolor=p["grid"], zerolinecolor=p["grid"], linecolor=p["borde"])
+    fig.update_yaxes(gridcolor=p["grid"], zerolinecolor=p["grid"], linecolor=p["borde"])
+    return fig
+
+
 def insignia(nivel: str) -> str:
-    color = COLOR_NIVEL.get(nivel, "#6c757d")
-    texto = "#1f2937" if nivel == "Media" else "white"
-    return (f"<span style='background:{color};color:{texto};padding:2px 10px;border-radius:12px;"
-            f"font-weight:600;font-size:0.9rem'>{nivel}</span>")
+    """Chip del nivel con su color del tema y texto siempre visible (accesible para daltonismo)."""
+    color = colores_nivel().get(nivel, paleta()["secundario"])
+    oscuro = nivel in ("Media", "Alta") or tema_actual() == "dark"
+    texto = "#0B1412" if oscuro else "#FFFFFF"
+    return f"<span class='nivel-chip' style='background:{color};color:{texto}'>{nivel}</span>"
+
+
+def panel_pais(pais: str, *, key: str, boton_ficha: bool = True) -> None:
+    """Panel compacto de un país (como el panel lateral de la referencia): nombre, grupo y las dos
+    prioridades con su chip de nivel y su puntaje. Se usa al elegir un país en el mapa."""
+    f = fila_pais(pais)
+    with st.container(border=True):
+        st.markdown(f"#### {nombre(pais)}")
+        st.caption(f"Grupo de países: {f['grupo']}")
+        for s in ("adaptacion", "mitigacion"):
+            a, b = st.columns([3, 2], vertical_alignment="center")
+            a.markdown(f"Prioridad de {SISTEMA[s].lower()}")
+            b.markdown(f"<div style='text-align:right'>{insignia(f[f'nivel_{s}'])}"
+                       f"<span style='font-family:JetBrainsMono,monospace;font-weight:600;margin-left:8px'>"
+                       f"{f[f'puntaje_{s}']:.1f}</span></div>", unsafe_allow_html=True)
+        if boton_ficha:
+            boton_ir("Abrir ficha completa", "ficha", key=key, pais_ficha=pais)
 
 
 def tarjeta_resultado(sistema: str, r: dict, real: dict | None = None) -> None:
@@ -285,19 +419,22 @@ def tarjeta_resultado(sistema: str, r: dict, real: dict | None = None) -> None:
 
 def grafica_escala(puntaje: float, altura: int = 130) -> go.Figure:
     """G8: barra de 4 tramos con el puntaje marcado."""
+    cn, p = colores_nivel(), paleta()
     fig = go.Figure()
     bordes = [0, *CORTES, 100]
     for (a, b), nivel in zip(zip(bordes[:-1], bordes[1:]), NIVELES):
-        fig.add_trace(go.Bar(x=[b - a], y=[""], base=a, orientation="h", marker_color=COLOR_NIVEL[nivel],
+        oscuro = nivel in ("Media", "Alta") or tema_actual() == "dark"
+        fig.add_trace(go.Bar(x=[b - a], y=[""], base=a, orientation="h", marker_color=cn[nivel],
                              name=nivel, hovertemplate=f"{nivel}: {a} a {b}<extra></extra>", showlegend=False,
-                             text=nivel, textposition="inside", insidetextanchor="middle"))
+                             text=nivel, textposition="inside", insidetextanchor="middle",
+                             insidetextfont=dict(color="#0B1412" if oscuro else "#FFFFFF")))
     fig.add_annotation(x=puntaje, y=1, yref="paper", yanchor="bottom", text=f"<b>{puntaje:.1f}</b>",
-                       showarrow=True, arrowhead=2, arrowsize=1.2, arrowwidth=2, arrowcolor="#111827", ax=0, ay=-24,
-                       font=dict(size=13, color="#111827"))
+                       showarrow=True, arrowhead=2, arrowsize=1.2, arrowwidth=2, arrowcolor=p["texto"], ax=0, ay=-24,
+                       font=dict(size=13, color=p["texto"]))
     fig.update_layout(barmode="overlay", height=altura, margin=dict(l=8, r=16, t=52, b=26),
                       xaxis=dict(range=[0, 100], tickvals=[0, *CORTES, 100], fixedrange=True),
                       yaxis=dict(visible=False, fixedrange=True))
-    return fig
+    return estilo_plotly(fig)
 
 
 def grafica_reglas(reglas: list, n: int) -> None:
@@ -309,19 +446,20 @@ def grafica_reglas(reglas: list, n: int) -> None:
 def grafica_conjunto(r: dict, sistema: str) -> go.Figure:
     """G5: funciones de salida, conjunto agregado y centroide."""
     from src.models.fuzzy import SALIDA, U
+    cn, p = colores_nivel(), paleta()
     fig = go.Figure()
     for nivel, mu in SALIDA.items():
         fig.add_trace(go.Scatter(x=U, y=mu, mode="lines", name=nivel,
-                                 line=dict(color=COLOR_NIVEL[nivel], dash="dot", width=1.5)))
+                                 line=dict(color=cn[nivel], dash="dot", width=1.5)))
     ca = r["conjunto_agregado"]
     fig.add_trace(go.Scatter(x=ca["x"], y=ca["mu"], mode="lines", fill="tozeroy", name="Conjunto agregado",
-                             line=dict(color="#264653", width=1), fillcolor="rgba(38,70,83,0.35)"))
-    fig.add_vline(x=ca["centroide"], line=dict(color="#111827", width=2),
+                             line=dict(color=p["marca"], width=1.5), fillcolor=_rgba(p["marca"], 0.30)))
+    fig.add_vline(x=ca["centroide"], line=dict(color=p["texto"], width=2),
                   annotation_text=f"Centroide {ca['centroide']:.1f}", annotation_position="top")
     fig.update_layout(height=320, margin=dict(l=0, r=0, t=30, b=0), yaxis=dict(range=[0, 1.08], title="Pertenencia"),
                       xaxis=dict(title=f"Prioridad de {SISTEMA[sistema].lower()} (0 a 100)"),
                       legend=dict(orientation="h", y=-0.25))
-    return fig
+    return estilo_plotly(fig)
 
 
 def tabla_descarga(df: pd.DataFrame, nombre_archivo: str, texto: str, key: str, titulo: str | None = None) -> None:
