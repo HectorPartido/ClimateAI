@@ -1,13 +1,81 @@
+# Tema de ClimateAI. Los valores comunes van en [theme]; el modo claro y el oscuro
+# se definen en [theme.light] y [theme.dark] y el usuario cambia entre ellos desde el
+# menu de Streamlit. Las fuentes se sirven desde app/static/fonts/ (server.enableStaticServing).
+
 [theme]
 base = "light"
-primaryColor = "#2563eb"
-textColor = "#1f2937"
-font = "sans serif"
+font = "Inter, sans-serif"
+headingFont = "Inter, sans-serif"
+codeFont = "JetBrainsMono, monospace"
+baseFontSize = 15
+showSidebarBorder = true
+
+# --- Fuentes auto-alojadas (sin depender de internet) ---
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/inter-400.woff2"
+weight = 400
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/inter-600.woff2"
+weight = 600
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/inter-700.woff2"
+weight = 700
+style = "normal"
+
+[[theme.fontFaces]]
+family = "JetBrainsMono"
+url = "app/static/fonts/jetbrains-mono-400.woff2"
+weight = 400
+style = "normal"
+
+[[theme.fontFaces]]
+family = "JetBrainsMono"
+url = "app/static/fonts/jetbrains-mono-500.woff2"
+weight = 500
+style = "normal"
+
+[[theme.fontFaces]]
+family = "JetBrainsMono"
+url = "app/static/fonts/jetbrains-mono-700.woff2"
+weight = 700
+style = "normal"
+
+# --- Modo claro ---
+[theme.light]
+primaryColor = "#0E7490"
+backgroundColor = "#F7F9F8"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#12201C"
+linkColor = "#0E7490"
+borderColor = "#DDE5E1"
+dataframeBorderColor = "#DDE5E1"
+dataframeHeaderBackgroundColor = "#EEF3F1"
+# Paleta de las gráficas (Plotly/Altair): marca + los 4 niveles + apoyos
+chartCategoricalColors = ["#0E7490", "#2F9E5B", "#E0B020", "#EF8A3A", "#D32F2F", "#457B9D", "#7B2CBF", "#5B6B66"]
+
+# --- Modo oscuro ---
+[theme.dark]
+primaryColor = "#22D3EE"
+backgroundColor = "#0B1412"
+secondaryBackgroundColor = "#121F1B"
+textColor = "#E6F0EC"
+linkColor = "#22D3EE"
+borderColor = "#1F332D"
+dataframeBorderColor = "#1F332D"
+dataframeHeaderBackgroundColor = "#17261F"
+chartCategoricalColors = ["#22D3EE", "#4ADE80", "#FACC15", "#FB923C", "#F87171", "#7FB3D5", "#C9A6F7", "#8FA39C"]
 
 [server]
 headless = true
 maxUploadSize = 10
-# Sirve app/static/ (el mapa del mundo de Plotly), así el mapa no depende de un CDN externo
+# Sirve app/static/ (el mapa del mundo de Plotly y las fuentes), sin depender de un CDN externo
 enableStaticServing = true
 
 [client]
