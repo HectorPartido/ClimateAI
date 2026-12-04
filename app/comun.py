@@ -348,6 +348,9 @@ def inyectar_css() -> None:
         ".card-titulo{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}"
         ".card-sub{color:var(--secundario);font-size:0.86rem;line-height:1.35;min-height:2.65em;"
         "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}"
+        # Línea de ejemplos de la tarjeta: una sola línea con truncado (mantiene el mismo alto)
+        ".card-ej{color:var(--secundario);font-size:0.8rem;white-space:nowrap;overflow:hidden;"
+        "text-overflow:ellipsis;}"
         # Tabla propia del Ranking: encabezado, celda de barra coloreada por nivel y textos
         ".rk-head{font-weight:700;font-size:0.78rem;color:var(--secundario);text-transform:uppercase;"
         "letter-spacing:0.03em;}"

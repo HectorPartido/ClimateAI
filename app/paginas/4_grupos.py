@@ -164,6 +164,7 @@ for col, g in zip(cols, nombres):
         st.markdown(f"<div class='card-sub'>{len(sub)} países. País típico: se calienta "
                     f"{centros[g]['I1']:.2f} °C por década y ha emitido {centros[g]['I4']:,.2f} Gt de CO₂."
                     f"</div>", unsafe_allow_html=True)
-        st.caption("Ej.: " + ", ".join(sub.nlargest(3, "I4")["pais_es"]))
+        ejemplos = ", ".join(sub.nlargest(3, "I4")["pais_es"])
+        st.markdown(f"<div class='card-ej' title=\"{ejemplos}\">Ej.: {ejemplos}</div>", unsafe_allow_html=True)
         if k == 4:
             boton_ir("Ver en ranking", "ranking", key=f"gr_rk_{g}", ranking_grupo=g)
